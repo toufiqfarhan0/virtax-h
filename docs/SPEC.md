@@ -3,7 +3,7 @@
 ## Scope
 `vx-ipv6` implements end-to-end dual-stack IPv6 addressing, Neighbor Discovery (RFC 4861), SLAAC Router Advertisements (RFC 4862 / RFC 8106 RDNSS), 128-bit eBPF egress rule evaluation, and deterministic tap decision tracing aligned with `boxd-sh/virtax` `v0.1.23` (`worker/ebpf`, `control/bin/src/network.rs`, `machine/proto`).
 
-This directly targets **Virtax Roadmap Item `01 Easier to self-host -> IPv6 for machines`** — verified unclaimed (0 of 104 active Dec 2026 Virtax hackathon repositories).
+This directly targets **Virtax Roadmap Item `01 Easier to self-host -> IPv6 for machines`**.
 
 ## Design Invariants
 1. **RFC 4193 ULA Prefix Derivation:** `/48` cluster prefix (`fdXX:XXXX:XXXX::/48`) derived deterministically from cluster seed via FNV-1a 64-bit, carved into `/64` per-network prefixes (`network_index: u16`).

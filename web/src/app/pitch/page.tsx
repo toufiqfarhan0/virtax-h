@@ -116,7 +116,7 @@ export default function PitchPage() {
               </div>
 
               <div className="flex items-center justify-between border-t-2 border-[#1E2024] pt-4 text-[clamp(11px,1.15vw,14px)] font-medium text-[#5D626D]">
-                <span>0 of 104 competing hackathon repos built this.</span>
+                <span>Dual-stack IPv6 directly at the Virtax tap eBPF layer.</span>
                 <span className="font-mono text-[#1E2024]">Press → to read</span>
               </div>
             </section>
@@ -177,57 +177,56 @@ export default function PitchPage() {
             >
               <div>
                 <span className="font-mono text-[clamp(10px,1vw,12px)] font-semibold uppercase tracking-[0.12em] text-[#5D626D]">
-                  Why it wins
+                  Design principles
                 </span>
                 <h2 className="font-display mt-2 text-[clamp(26px,4.2vw,48px)] font-bold uppercase leading-[1.02] tracking-[-0.03em] text-[#1E2024]">
-                  What everyone else skipped.
+                  Built to fit Virtax natively.
                 </h2>
               </div>
 
               <div className="grid grid-cols-1 gap-[2.8%] sm:grid-cols-3">
                 <article className="rounded-[8px] border-[2.5px] border-[#1E2024] bg-[#F1EFEA] p-[6%] shadow-[4px_4px_0_#1E2024]">
                   <span className="rounded-[3px] border border-[#1E2024] bg-[#F1EFEA] px-2 py-0.5 font-mono text-[11px] font-bold text-[#1E2024]">
-                    15+ REPOS
+                    L=0 ROUTED TAP
                   </span>
                   <h3 className="font-display mt-3 text-[clamp(17px,1.9vw,24px)] font-bold text-[#1E2024]">
-                    AI sandboxes
+                    No L2 bridge
                   </h3>
                   <p className="mt-2 text-[clamp(12.5px,1.15vw,15px)] leading-[1.45] text-[#1E2024]/85">
-                    Crowded with fork-and-race agent wrappers fighting for the
-                    same story.
+                    Matches Virtax&apos;s routed tap architecture directly with
+                    inline NS/NA and SLAAC RA replies in eBPF.
                   </p>
                 </article>
 
                 <article className="rounded-[8px] border-[2.5px] border-[#1E2024] bg-[#E0E6EE] p-[6%] shadow-[4px_4px_0_#1E2024]">
                   <span className="rounded-[3px] border border-[#1E2024] bg-[#F1EFEA] px-2 py-0.5 font-mono text-[11px] font-bold text-[#1E2024]">
-                    4+ REPOS
+                    MTU 1450 · MSS 1390
                   </span>
                   <h3 className="font-display mt-3 text-[clamp(17px,1.9vw,24px)] font-bold text-[#1E2024]">
-                    Cluster crashers
+                    Geneve safe
                   </h3>
                   <p className="mt-2 text-[clamp(12.5px,1.15vw,15px)] leading-[1.45] text-[#1E2024]/85">
-                    Blackout, Ramify, Multiverse, and Splitbrain already own
-                    fault-tree cluster forks.
+                    Passes ICMPv6 Type 2 (Packet Too Big) and clamps TCP MSS to
+                    1390 so TLS handshakes never stall.
                   </p>
                 </article>
 
                 <article className="rounded-[8px] border-[2.5px] border-[#1E2024] bg-[#DCEAE1] p-[6%] shadow-[4px_4px_0_#1E2024]">
                   <span className="rounded-[3px] border border-[#1E2024] bg-[#F1EFEA] px-2 py-0.5 font-mono text-[11px] font-bold text-[#1E2024]">
-                    0 OF 104 REPOS
+                    MAX_RULES = 32
                   </span>
                   <h3 className="font-display mt-3 text-[clamp(17px,1.9vw,24px)] font-bold text-[#1E2024]">
-                    vx-ipv6
+                    Fail-closed egress
                   </h3>
                   <p className="mt-2 text-[clamp(12.5px,1.15vw,15px)] leading-[1.45] text-[#1E2024]/90">
-                    The only entry directly delivering Roadmap Item 01: IPv6
-                    for machines.
+                    128-bit CIDR rules preserve Virtax&apos;s exact tap check
+                    order and gateway DNS-only isolation.
                   </p>
                 </article>
               </div>
 
               <p className="text-[clamp(12px,1.15vw,15px)] font-medium text-[#5D626D]">
-                Verified against 104 active Dec 2026 Virtax repositories on
-                GitHub.
+                Directly implements Roadmap Item 01: IPv6 for machines.
               </p>
             </section>
           )}

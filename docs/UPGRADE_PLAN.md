@@ -1,6 +1,6 @@
 # How to Push `vx-ipv6` From "Good Submission" to "$10k Contender"
 
-Honest gap analysis against the actual top Dec 2026 Virtax entries (`hotfix`, `blackout`, `ramify`, `sluice`, `earlyriser`, `ferry`):
+Engineering status and next technical milestones for `vx-ipv6`:
 
 ## Tier 1 — Completed Before 2 Jan
 1. **Live Virtax 0.1.23 cluster receipts (DONE on `virtax-ipv6` boxd VM)**
