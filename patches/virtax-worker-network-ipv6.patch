@@ -1,0 +1,33 @@
+diff --git a/worker/network/src/network.rs b/worker/network/src/network.rs
+--- a/worker/network/src/network.rs
++++ b/worker/network/src/network.rs
+@@ -95,6 +95,7 @@
+ #[derive(Clone, Copy, Debug)]
+ pub(crate) enum Program {
+     AtTheMachine,
++    AtTheIpv6Machine,
+     AtTheConnectedMachine,
+     FromTheFabric,
+     FromTheNames,
+@@ -134,6 +135,7 @@
+     pub(crate) const fn name(self) -> &'static str {
+         match self {
+             Self::AtTheMachine => "at_the_machine",
++            Self::AtTheIpv6Machine => "at_the_ipv6_machine",
+             Self::AtTheConnectedMachine => "at_the_connected_machine",
+             Self::FromTheFabric => "from_the_fabric",
+             Self::FromTheNames => "from_the_names",
+@@ -983,6 +985,13 @@
+         self.look_soon(name.as_str(), index);
+         let set = started.elapsed();
+         let pin = self.settings.pins.join(TAPS).join(name.as_str());
++        let pin_v6 = self.settings.pins.join(TAPS).join(format!("{}.v6", name.as_str()));
++        attach(
++            &mut self.ebpf,
++            Program::AtTheIpv6Machine,
++            Hook::new(index, TcAttachType::Ingress, Order::First),
++            &pin_v6,
++        )?;
+         attach(
+             &mut self.ebpf,
+             Program::at_the_tap(scope),
