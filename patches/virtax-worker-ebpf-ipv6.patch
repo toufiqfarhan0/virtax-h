@@ -1,0 +1,39 @@
+diff --git a/worker/ebpf/src/main.rs b/worker/ebpf/src/main.rs
+index 4656d2f..f69d2df 100644
+--- a/worker/ebpf/src/main.rs
++++ b/worker/ebpf/src/main.rs
+@@ -24,6 +24,7 @@ mod hairpin;
+ mod machine;
+ mod maps;
+ mod names;
++mod ndp;
+ mod nodes;
+ mod packet;
+ mod wrap;
+@@ -90,6 +91,26 @@ pub fn from_this_host(ctx: TcContext) -> i32 {
+     }
+ }
+ 
++
++/// Companion TCX ingress classifier for dual-stack IPv6 NDP/SLAAC/PMTUD on a Virtax tap.
++/// Designed to attach at `Order::First` ahead of `at_the_machine`; non-IPv6 frames
++/// return `TC_ACT_UNSPEC` (`TCX_NEXT`) and fall straight through to IPv4/ARP.
++#[classifier]
++pub fn at_the_ipv6_machine(mut ctx: TcContext) -> i32 {
++    let Some(config) = maps::config() else {
++        return aya_ebpf::bindings::TC_ACT_UNSPEC;
++    };
++    let ifindex = packet::fields(&ctx).ifindex;
++    let own = if let Some(tap) = maps::tap(ifindex) {
++        tap.address
++    } else if let Some(tap) = maps::scoped_tap(ifindex) {
++        tap.address
++    } else {
++        return aya_ebpf::bindings::TC_ACT_UNSPEC;
++    };
++    ndp::handle_ipv6_action(&mut ctx, config, own)
++}
++
+ fn not_configured() -> i32 {
+     maps::dropped(reason::NO_CONFIG);
+     TC_ACT_SHOT
