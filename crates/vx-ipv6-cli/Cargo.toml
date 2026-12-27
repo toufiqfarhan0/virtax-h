@@ -1,0 +1,13 @@
+[package]
+name = "vx-ipv6-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "CLI planner, packet tracer, NDP frame generator, and Virtax IPv6 verifier"
+
+[[bin]]
+name = "vx-ipv6"
+path = "src/main.rs"
+
+[dependencies]
+vx-ipv6-core = { path = "../vx-ipv6-core" }
