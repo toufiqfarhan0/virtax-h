@@ -1,0 +1,10 @@
+[package]
+name = "vx-ipv6-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Pure Rust IPv6 addressing, NDP/SLAAC framing, 128-bit egress evaluation, and tap decision engine matching boxd-sh/virtax worker/ebpf semantics"
+
+[lib]
+name = "vx_ipv6_core"
+path = "src/lib.rs"
