@@ -1,0 +1,32 @@
+{
+  "description": "Shared canonical RFC & Virtax dual-stack test vectors verified across Rust (vx-ipv6-core) and TypeScript (web/src/lib/ipv6.ts).",
+  "constants": {
+    "virtax_ipv6_mtu": 1450,
+    "ipv6_tcp_mss_clamp": 1390,
+    "max_egress_rules": 32,
+    "gateway_link_local": "fe80::1",
+    "icmpv6_packet_too_big_type": 2,
+    "icmpv6_rs_type": 133,
+    "icmpv6_ra_type": 134,
+    "icmpv6_ns_type": 135,
+    "icmpv6_na_type": 136
+  },
+  "plan_vector": {
+    "seed": "virtax-prod-eu",
+    "network_index": 1,
+    "expected_cluster_ula": "fd1f:b15d:3ec4::/48",
+    "expected_network_prefix": "fd1f:b15d:3ec4:1::/64",
+    "expected_vm1_mac": "02:76:00:01:00:01",
+    "expected_vm1_ula": "fd1f:b15d:3ec4:1:76:ff:fe01:1/128",
+    "expected_vm1_link_local": "fe80::76:ff:fe01:1/128",
+    "expected_vm1_na_hex": "8800a9f6e0000000fd1fb15d3ec40001007600fffe0100010201027600000001",
+    "expected_vm1_ra_hex": "86004ef1400007080000000000000000010102760000000105010000000005aa03044040000151800000384000000000fd1fb15d3ec4000100000000000000001903000000000708fe800000000000000000000000000001"
+  },
+  "rfc5952_cases": [
+    ["::", "::"],
+    ["::1", "::1"],
+    ["fe80:0000:0000:0000:0000:0000:0000:0001", "fe80::1"],
+    ["2001:0db8:0000:0001:0000:0000:0000:0001", "2001:db8:0:1::1"],
+    ["fd00:0:0:1::10", "fd00:0:0:1::10"]
+  ]
+}
