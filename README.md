@@ -2,7 +2,7 @@
 
 Every Virtax microVM gets a real **IPv6 address** — with no L2 bridge, Geneve-safe MTU `1450`, inline Neighbor Discovery (RFC 4861), SLAAC Router Advertisements (RFC 4862 / RDNSS), and 128-bit eBPF egress filtering.
 
-Built for the **[virtax holiday hackathon](https://virtax.dev/hackathon/)** (21 December 2026 – 2 January 2027, 23:59 CET). Targets **Virtax Roadmap Item `01 Easier to self-host → IPv6 for machines`** (no competing Virtax IPv6 implementation found when checked on 27 Dec 2026).
+Built for the **[virtax holiday hackathon](https://virtax.dev/hackathon/)** (21 December 2026 – 2 January 2027, 23:59 CET). Targets **Virtax Roadmap Item `01 Easier to self-host → IPv6 for machines`**.
 
 Routes: `/` (editorial landing) · `/workspace` (interactive planner, packet tracer, firewall auditor, NDP/RA hex builder, patch map) · `/pitch` (8-slide BlockFrame deck) · `/api/health`.
 
