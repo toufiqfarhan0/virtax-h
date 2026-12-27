@@ -1,0 +1,36 @@
+syntax = "proto3";
+
+package virtax.machine.v6;
+
+// Additive dual-stack IPv6 extension for boxd-sh/virtax machine/proto.
+// Keeps every existing IPv4 field untouched for backwards compatibility.
+
+message NetworkV6 {
+  string id = 1;
+  string cidr_v4 = 2;
+  string cidr_v6 = 3;      // RFC 4193 ULA /64, e.g. "fd12:3456:789a:0001::/64"
+  string gateway_v6 = 4;   // Fixed link-local gateway "fe80::1"
+  uint32 mtu = 5;          // 1450 (underlay 1500 - Geneve UDP/6082 50B)
+}
+
+message NetV6 {
+  string name = 1;
+  string address_v4 = 2;
+  string address_v6 = 3;   // /128 ULA assigned inside NetworkV6.cidr_v6
+  string link_local_v6 = 4; // fe80::... derived from deterministic MAC EUI-64
+  string mac = 5;
+}
+
+message EgressRuleV6 {
+  string cidr = 1;         // IPv6 CIDR (e.g. "2606:4700:4700::/48" or "::/0")
+  uint32 protocol = 2;     // 0=any, 6=tcp, 17=udp, 58=icmpv6
+  uint32 first_port = 3;
+  uint32 last_port = 4;
+  bool allow = 5;
+}
+
+message AaaaRecord {
+  string hostname = 1;
+  string address_v6 = 2;
+  uint32 ttl_seconds = 3;
+}
