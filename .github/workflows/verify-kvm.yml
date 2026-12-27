@@ -1,0 +1,26 @@
+name: Verify KVM Dual-Stack Probe
+
+on:
+  workflow_dispatch:
+
+jobs:
+  kvm-probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check host kernel and KVM availability
+        run: |
+          uname -r
+          ls -l /dev/kvm || echo "No /dev/kvm on this runner"
+          cat /proc/net/if_inet6 || true
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Run vx-ipv6 core & selftest on Linux
+        run: |
+          cargo test --workspace
+          cargo run --bin vx-ipv6 -- selftest
+      - name: Validate IPv6 patch syntax against standalone rustc
+        run: |
+          rustc --crate-type lib --edition 2021 patches/worker/ebpf/src/ndp.rs -o /tmp/ndp.rlib
+          rustc --crate-type lib --edition 2021 patches/worker/ebpf/src/ipv6_egress.rs -o /tmp/ipv6_egress.rlib
+          rustc --crate-type lib --edition 2021 patches/control/network_v6.rs -o /tmp/network_v6.rlib
+          echo "All drop-in Virtax patch modules compiled cleanly."
