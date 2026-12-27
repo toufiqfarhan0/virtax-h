@@ -1,0 +1,21 @@
+# Dependencies & build output
+node_modules/
+web/node_modules/
+web/.next/
+web/out/
+target/
+*.rlib
+
+# Local env files (keep .env.example committed)
+.env
+.env.local
+web/.env
+web/.env.local
+web/.env.*.local
+
+# OS / editor artifacts
+.DS_Store
+Thumbs.db
+*.log
+*.tsbuildinfo
+.100x/
