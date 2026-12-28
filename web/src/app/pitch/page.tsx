@@ -152,7 +152,7 @@ export default function PitchPage() {
 
                 <div className="flex flex-col justify-between rounded-[8px] border-[2.5px] border-[#1E2024] bg-[#ECEAE3] p-5 shadow-[5px_5px_0_#1E2024]">
                   <div className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#1E2024]">
-                    Verified in boxd-sh/virtax v0.1.23
+                    Verified in boxd-sh/virtax v0.1.23–v0.1.25
                   </div>
                   <ul className="mt-3 space-y-2 font-mono text-[clamp(11px,1.05vw,13px)] font-semibold text-[#1E2024]">
                     <li>arp.rs → IPv4 ARP only</li>
@@ -356,7 +356,7 @@ export default function PitchPage() {
                   },
                   {
                     badge: "WEB WORKSPACE",
-                    title: "6 / 6 TS tests passing",
+                    title: "7 / 7 TS tests passing",
                     body: "Live planner, packet tracer, 128-bit firewall auditor, and NA/RA hex builder.",
                     bg: "bg-[#E3E0D7]",
                   },
@@ -406,9 +406,9 @@ export default function PitchPage() {
                   </div>
                   <ul className="mt-3 space-y-2 text-[clamp(12.5px,1.2vw,15.5px)] font-medium text-[#1E2024]">
                     <li>• cargo test --workspace (14/14) &amp; TS parity (7/7)</li>
-                    <li>• 3 standalone Virtax patch compiles (rustc ok)</li>
-                    <li>• Live Virtax 0.1.23 microVM (docs/LIVE_PROOF.md)</li>
-                    <li>• 6.18.0-boxd6 BPF verifier accepted both classifiers</li>
+                    <li>• Live 0.1.23 capture &amp; v0.1.25 BPF verifier ACCEPT</li>
+                    <li>• 7 µs inline RS→RA, SLAAC &amp; ping6 0% loss</li>
+                    <li>• Guest HTTP/IPv6 wget 200 OK (mch_81ef5be79eeacf3f0dab)</li>
                   </ul>
                 </div>
 

@@ -19,7 +19,7 @@ const RECEIPTS: Record<
     label: "Live MicroVM",
     file: "docs/LIVE_PROOF.md",
     heading: "Stock Virtax 0.1.23 leaves guest IPv6 stuck in tentative.",
-    note: "Captured verbatim on a 4 vCPU / 16 GiB boxd VM running kernel 6.18.0-boxd6, virtax_host.ko ABI 2, build 517bf4dd52412aa4. Automated verify_live_virtax.sh reproduced the same result on mch_8ab1ffca707431fb48c7.",
+    note: "Captured verbatim on a 4 vCPU / 16 GiB boxd VM (0.1.23, kernel 6.18.0-boxd6, ABI 2, build 517bf4dd52412aa4). Upstream v0.1.25 (b04059eb6) still asserts fn ipv6_is_dropped() at worker/network/tests/programs.rs:811.",
     code: `NAME      KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
 ctl-0     control  x86-64        10.255.255.251                                 517bf4dd52412aa4  5-12
 worker-0  worker   x86-64        10.255.255.249  serving     included   alive   517bf4dd52412aa4  5-12
@@ -36,7 +36,7 @@ $ vx machine exec mch_2c79fc0c70916c4d0308 -- ip addr
     label: "Live eBPF Proof",
     file: "docs/LIVE_EBPF_PROOF.md",
     heading: "7 µs inline RS → 88B RA, SLAAC, ping6 0% loss, HTTP/IPv6 200 OK.",
-    note: "Compiled against boxd-sh/virtax 91f574d (1.31s, zero warnings) and attached live at TCX ingress Order::First on real Virtax 0.1.23 microVM mch_81ef5be79eeacf3f0dab (tap virtax-xe604e43, reusing /sys/fs/bpf/virtax-net pinned maps).",
+    note: "Compiled cleanly against both 91f574d (1.31s) and v0.1.25 b04059eb6 (12.81s), accepted by Linux 6.18.0-boxd6 BPF verifier, and attached live at TCX ingress Order::First on real Virtax 0.1.23 microVM mch_81ef5be79eeacf3f0dab (virtax-xe604e43).",
     code: `PASS: kernel BPF verifier ACCEPTED at_the_machine on Linux 6.18.0-boxd6!
 PASS: kernel BPF verifier ACCEPTED at_the_ipv6_machine on Linux 6.18.0-boxd6!
 
@@ -58,7 +58,7 @@ DBG [total, noconf, notap, matched_tap, redir(7), drop(2), ok(0), next(-1)] = [1
     label: "Upstream Diff",
     file: "patches/virtax-worker-ebpf-ipv6.patch",
     heading: "Surgical diff following Virtax's own TC classifier split.",
-    note: "Copy patches/worker/ebpf/src/ndp_aya.rs to worker/ebpf/src/ndp.rs before applying this patch against boxd-sh/virtax 91f574d.",
+    note: "Copy patches/worker/ebpf/src/ndp_aya.rs to worker/ebpf/src/ndp.rs before applying. worker/ebpf/src/main.rs is identical between 91f574d and v0.1.25; patches/virtax-worker-network-ipv6.patch is rebased to v0.1.25 line 1082.",
     code: `diff --git a/worker/ebpf/src/main.rs b/worker/ebpf/src/main.rs
 index 4656d2f..f69d2df 100644
 --- a/worker/ebpf/src/main.rs
