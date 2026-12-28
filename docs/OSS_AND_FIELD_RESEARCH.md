@@ -27,12 +27,12 @@ Sourced from live web searches on 27 December 2026 (zero fabricated posts or quo
 | **`bpftool prog run`** (`github.com/libbpf/bpftool`) | GPL-2.0 / BSD-2 | Replay raw crafted IPv6 Ethernet frames directly through `at_the_ipv6_machine` in the Linux kernel (`BPF_PROG_TEST_RUN`) with zero VM boot latency. |
 | **`gladia-ebpf`** (`github.com/sarena-rs/gladia-ebpf`) | Rust | Rust TCX eBPF test harness surfaced via live Google search — ideal for unit-testing `at_the_ipv6_machine` on Linux CI. |
 
-*Additional real references verified live in Chrome (27 Dec 2026):* `stackoverflow.com/questions/77868858` (eBPF TC IPv6 MSS/MTU drop), `packetpushers.net` (ICMPv6 Packet Too Big), `blog.cloudflare.com/increasing-ipv6-mtu/`, and `github.com/boxd-sh/virtax` (`671` stars, latest release `v0.1.23`, `main` at `c54d5c0`).
+*Additional real references verified live in Chrome (27–28 Dec 2026):* `stackoverflow.com/questions/77868858` (eBPF TC IPv6 MSS/MTU drop), `packetpushers.net` (ICMPv6 Packet Too Big), `blog.cloudflare.com/increasing-ipv6-mtu/`, `cilium/cilium#38222` & `#41811` & `#13349` & `#35343` (Geneve `1450`/`1400` inner MTU clamping & tunnel-route cleanup bugs), `dikeckaan/mu300-linux` `docs/FINDINGS.md` (Geneve + IPv6 without NDP hanging connections), `ovn-kubernetes` `validateVTEPInterfaceMTU` (Geneve overhead validation for IPv6), and `github.com/boxd-sh/virtax` (**`690` stars**, latest release **`v0.1.25`**, `worker/network/tests/programs.rs:811:fn ipv6_is_dropped()`).
 
-## 3. Highest-Leverage Engineering Moves Left (6 Days Until 2 Jan 2027, 23:59 CET)
+## 3. Engineering Status (28 Dec 2026 — Deadline 2 Jan 2027, 23:59 CET)
 
 Remember the judging rule verbatim: *"The prizes go to the engineering. A polished pitch or presentation are nice to have, but won't dramatically change the result."*
 
-1. **Attach `at_the_ipv6_machine` inside `worker/network/src/network.rs` on `virtax-ipv6`** and capture live `rdisc6 eth0` + `curl -6` across Geneve UDP/6082.
-2. **Add an nftables/TC MSS-clamp check (`1390`)** during live `curl -6` of a >2 KB response over Geneve so MTU 1450 is proven under real bulk traffic, not only `ip addr`.
+1. **DONE — Live TCX attach (`at_the_ipv6_machine`) on `virtax-ipv6` (`0.1.23`) + BPF verifier pass on `v0.1.25` (`b04059eb6`):** 7 µs inline `RS → 88B RA`, SLAAC global IPv6, `tentative` cleared, `ping6` 0% loss, HTTP/IPv6 `200 OK` (`vx-ipv6-live-ok`), and rebased `patches/virtax-worker-network-ipv6.patch` to `v0.1.25` line `1082`.
+2. **Next optional stretch:** swap `/usr/local/bin/virtax-worker` on `virtax-ipv6` (after `.bak` backup) or test 2-node Geneve `curl -6` with >2 KB response to confirm MSS `1390` under bulk traffic.
 3. **Keep `virtax-ipv6` alive through 8 Jan 2027** (rules state *"We may ask to see an entry run"*).
