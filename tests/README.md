@@ -14,7 +14,7 @@ powershell -ExecutionPolicy Bypass -File scripts/verify-all.ps1
 Or step-by-step on Linux / macOS / Windows:
 
 ```bash
-# Rust core + tap engine (14 unit tests)
+# Rust core, tap engine & SRv6 multi-path fabric (18 unit tests: 14 vx-ipv6-core + 4 vx-srv6-fabric)
 cargo test --workspace
 
 # CLI planner, NA/RA frame builder, packet tracer & selftest
@@ -23,9 +23,10 @@ cargo run --quiet --bin vx-ipv6 -- ndp virtax-prod-eu 1 1
 cargo run --quiet --bin vx-ipv6 -- trace deny 2606:4700:4700::1111 443
 cargo run --quiet --bin vx-ipv6 -- selftest
 
-# Standalone compile check on all 3 Virtax drop-in patch modules
+# Standalone compile check on all 4 Virtax drop-in patch modules
 rustc --crate-type lib --edition 2021 patches/worker/ebpf/src/ndp.rs -o /tmp/ndp.rlib
 rustc --crate-type lib --edition 2021 patches/worker/ebpf/src/ipv6_egress.rs -o /tmp/ipv6_egress.rlib
+rustc --crate-type lib --edition 2021 patches/worker/ebpf/src/srv6_fabric.rs -o /tmp/srv6_fabric.rlib
 rustc --crate-type lib --edition 2021 patches/control/network_v6.rs -o /tmp/network_v6.rlib
 
 # TypeScript parity tests (7 tests — directly loads tests/vectors/rfc_vectors.json), strict typecheck & Next.js build
@@ -49,7 +50,28 @@ bash tests/live/verify_live_virtax.sh
 
 It creates a temporary network + busybox microVM, prints `ip addr show dev eth0`, asserts `mtu 1450`, checks whether link-local `fe80::` is stuck in `tentative`, and cleans up automatically on exit.
 
-## 3. UI Routes to Check Locally
+## 3. Linux Kernel `BPF_PROG_TEST_RUN` Adversarial Suite (`tests/bpf_test_run/`)
+
+Standalone Linux crate (intentionally outside root `Cargo.toml` because it depends on Linux-only `aya 0.16`). Runs **28 raw Ethernet assertions** straight inside the loaded `at_the_ipv6_machine` eBPF program using **isolated in-memory maps** on loopback (`ifindex = 1`):
+
+```bash
+cd tests/bpf_test_run
+sudo cargo run --release -- /path/to/virtax-worker-ebpf
+```
+
+Covers IPv4/ARP pass-through (`78–79 ns/pkt`), MAC & IPv6 anti-spoofing, rogue-RA/Redirect/`R=1` NA drops, fragment extension-header drop, RFC 3810 Hop-by-Hop Router Alert MLDv2 pass (`hop_limit = 1`), `::` DAD NS unicast-node drop, guest external NS egress drop, gateway `:53` pass / `:22` drop, `VX_NODES6` node-guard, `EGRESS_UNSET` / `EGRESS_NONE` / `Rules` deny `::/0`, bounded-TLV TCP SYN MSS `1440 → 1390` clamping (even, 2-`NOP`, and odd 1-`NOP` offsets), and exact NA/RA/TCP `0x0000` checksum checks. Verbatim output: [`../docs/BPF_TEST_RUN_PROOF.md`](../docs/BPF_TEST_RUN_PROOF.md).
+
+## 4. Live 2-Spine SRv6 Multi-Path & Failover Lab (`tests/live/verify_srv6_multipath.sh`)
+
+On any Linux host with `iproute2`, `tcpdump`, and `python3` (kernel ≥ 6.17):
+
+```bash
+sudo bash tests/live/verify_srv6_multipath.sh
+```
+
+Builds 6 isolated network namespaces (`guest-a ↔ worker-1 ↔ {spine-a, spine-b} ↔ worker-2 ↔ guest-b`, tenant MTU `1420`, underlay MTU `1500`), verifies `ping -6` 0% loss, `133,210 B` bulk HTTP/IPv6 SHA-256 match, SRH Type 4 (`segleft=1 → 0`, `options [mss 1360]`), live failover to `spine-b` (`3498 / 21` → `3498 / 21`), and cleans up all 6 namespaces via `trap EXIT`. Verbatim output: [`../docs/SRV6_FABRIC_PROOF.md`](../docs/SRV6_FABRIC_PROOF.md).
+
+## 5. UI Routes to Check Locally
 
 Start with `cd web && npm run start`:
 - `http://localhost:3000/` — Editorial landing page
