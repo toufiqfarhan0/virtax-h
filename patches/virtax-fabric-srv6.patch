@@ -1,0 +1,426 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception
+# Matches upstream boxd-sh/virtax v0.1.25 (b04059eb6) REUSE.toml for fabric/**.
+diff --git a/fabric/src/codec.rs b/fabric/src/codec.rs
+index 8d4e7c657..124e79218 100644
+--- a/fabric/src/codec.rs
++++ b/fabric/src/codec.rs
+@@ -47,6 +47,11 @@ const EXTENDED_COMMUNITIES: u8 = 16;
+ const AS4_PATH: u8 = 17;
+ const AS4_AGGREGATOR: u8 = 18;
+ const LARGE_COMMUNITIES: u8 = 32;
++// RFC 8669 / RFC 9252: BGP Prefix-SID attribute carrying SRv6 L3 Service TLVs.
++const PREFIX_SID: u8 = 40;
++const SRV6_L3_SERVICE_TLV: u8 = 5;
++const SRV6_SID_INFO_SUB_TLV: u8 = 1;
++const SRV6_SID_STRUCTURE_SUB_SUB_TLV: u8 = 1;
+ 
+ // RFC 4271 4.3: the attribute flags.
+ const OPTIONAL: u8 = 0x80;
+@@ -358,6 +363,50 @@ pub enum Community {
+     Other([u8; 8]),
+ }
+ 
++/// RFC 9252 §3.2.1 SRv6 SID Structure Sub-Sub-TLV (lengths sum to 128).
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct Srv6SidStructure {
++    pub locator_block_len: u8,
++    pub locator_node_len: u8,
++    pub function_len: u8,
++    pub argument_len: u8,
++    pub transposition_len: u8,
++    pub transposition_offset: u8,
++}
++
++impl Srv6SidStructure {
++    pub const VIRTAX_DEFAULT: Self = Self {
++        locator_block_len: 48,
++        locator_node_len: 16,
++        function_len: 32,
++        argument_len: 32,
++        transposition_len: 0,
++        transposition_offset: 0,
++    };
++
++    #[must_use]
++    pub const fn is_valid(self) -> bool {
++        let sum_ok = self.locator_block_len as u16
++            + self.locator_node_len as u16
++            + self.function_len as u16
++            + self.argument_len as u16
++            == 128;
++        let trans_ok = self.transposition_len == 0
++            || self.transposition_len as u16 + self.transposition_offset as u16 <= 128;
++        sum_ok && trans_ok
++    }
++}
++
++/// RFC 9252 SRv6 Prefix-SID announcement (single L3 Service TLV / SID Info Sub-TLV).
++#[derive(Clone, Copy, Debug, PartialEq, Eq)]
++pub struct Srv6PrefixSid {
++    pub sid: [u8; 16],
++    pub flags: u8,
++    /// Verified IANA RFC 8986 endpoint behavior (`End.X=5`, `End.DT6=18`, `End.DT4=19`, `End.DT46=20`).
++    pub behavior: u16,
++    pub structure: Option<Srv6SidStructure>,
++}
++
+ #[derive(Clone, Debug, Default, PartialEq, Eq)]
+ pub struct Update {
+     pub withdrawn: Vec<Ipv4Net>,
+@@ -366,6 +415,7 @@ pub struct Update {
+     pub reach: Option<MpReach>,
+     pub unreach: Option<MpUnreach>,
+     pub communities: Vec<Community>,
++    pub prefix_sid: Option<Srv6PrefixSid>,
+     pub announced: Vec<Ipv4Net>,
+ }
+ 
+@@ -605,6 +655,41 @@ fn put_attribute(out: &mut Vec<u8>, flags: u8, kind: u8, value: &[u8]) -> Result
+     Ok(())
+ }
+ 
++fn prefix_sid_value(sid: &Srv6PrefixSid) -> Result<Vec<u8>, TooLong> {
++    let mut sub_sub = Vec::new();
++    if let Some(st) = sid.structure {
++        if !st.is_valid() {
++            return Err(TooLong(128));
++        }
++        sub_sub.push(SRV6_SID_STRUCTURE_SUB_SUB_TLV);
++        put_u16(&mut sub_sub, 6);
++        sub_sub.push(st.locator_block_len);
++        sub_sub.push(st.locator_node_len);
++        sub_sub.push(st.function_len);
++        sub_sub.push(st.argument_len);
++        sub_sub.push(st.transposition_len);
++        sub_sub.push(st.transposition_offset);
++    }
++    let sub_body_len = 21 + sub_sub.len();
++    let mut sub = Vec::with_capacity(3 + sub_body_len);
++    sub.push(SRV6_SID_INFO_SUB_TLV);
++    put_u16(&mut sub, wide(sub_body_len)?);
++    sub.push(0); // reserved
++    sub.extend_from_slice(&sid.sid);
++    sub.push(sid.flags);
++    put_u16(&mut sub, sid.behavior);
++    sub.push(0); // reserved
++    sub.extend_from_slice(&sub_sub);
++
++    let tlv_body_len = 1 + sub.len();
++    let mut tlv = Vec::with_capacity(3 + tlv_body_len);
++    tlv.push(SRV6_L3_SERVICE_TLV);
++    put_u16(&mut tlv, wide(tlv_body_len)?);
++    tlv.push(0); // reserved
++    tlv.extend_from_slice(&sub);
++    Ok(tlv)
++}
++
+ fn update_body(update: &Update, out: &mut Vec<u8>) -> Result<(), TooLong> {
+     let mut withdrawn = Vec::new();
+     for route in &update.withdrawn {
+@@ -661,6 +746,14 @@ fn update_body(update: &Update, out: &mut Vec<u8>) -> Result<(), TooLong> {
+             &value,
+         )?;
+     }
++    if let Some(sid) = &update.prefix_sid {
++        put_attribute(
++            &mut attributes,
++            OPTIONAL | TRANSITIVE,
++            PREFIX_SID,
++            &prefix_sid_value(sid)?,
++        )?;
++    }
+     put_u16(out, wide(attributes.len())?);
+     out.extend_from_slice(&attributes);
+     for route in &update.announced {
+diff --git a/fabric/src/codec/read.rs b/fabric/src/codec/read.rs
+index da668bb73..84d6f526a 100644
+--- a/fabric/src/codec/read.rs
++++ b/fabric/src/codec/read.rs
+@@ -11,8 +11,10 @@ use super::{
+     KEEPALIVE, LARGE_COMMUNITIES, LOCAL_PREFERENCE, LONGEST, Label, MARKER, MP_REACH, MP_UNREACH,
+     MULTI_EXIT, MULTIPROTOCOL, Message, MpReach, MpUnreach, NEXT_HOP, NOTIFICATION,
+     NextHopEncoding, Notification, OPEN, OPTIONAL, ORIGIN, ORIGINATOR, Open, OpenFault, Origin,
+-    PREFIX_ROUTE, PREFIX_ROUTE_V4, PrefixRoute, REFRESH, ROUTE_REFRESH, ROUTER_MAC, RouteRefresh,
+-    Segment, SegmentKind, TRANSITIVE, TWO_OCTET_TARGET, UPDATE, Update, UpdateFault, VERSION,
++    PREFIX_ROUTE, PREFIX_ROUTE_V4, PREFIX_SID, PrefixRoute, REFRESH, ROUTE_REFRESH, ROUTER_MAC,
++    RouteRefresh, SRV6_L3_SERVICE_TLV, SRV6_SID_INFO_SUB_TLV, SRV6_SID_STRUCTURE_SUB_SUB_TLV,
++    Segment, SegmentKind, Srv6PrefixSid, Srv6SidStructure, TRANSITIVE, TWO_OCTET_TARGET, UPDATE,
++    Update, UpdateFault, VERSION,
+ };
+ use crate::wire::{Distinguisher, RouteTarget};
+ 
+@@ -537,6 +539,71 @@ fn length_is(value: &[u8], fits: impl Fn(usize) -> bool) -> bool {
+     fits(value.len())
+ }
+ 
++// RFC 9252 §2–3: parse SRv6 L3 Service TLV (5) -> SID Info Sub-TLV (1) -> optional Structure (1).
++// Skips unknown TLVs, Sub-TLVs, and Sub-Sub-TLVs for forward compatibility.
++// Returns `Ok(None)` for a well-formed Attr 40 carrying only other TLVs (e.g. Label-Index TLV 1),
++// and `Err(())` only for malformed/truncated lengths or an invalid SID Structure.
++fn parse_prefix_sid(value: &[u8]) -> Result<Option<Srv6PrefixSid>, ()> {
++    let mut reader = Reader(value);
++    let mut found = None;
++    while !reader.is_empty() {
++        let tlv_type = reader.u8().ok_or(())?;
++        let tlv_len = usize::from(reader.u16().ok_or(())?);
++        let tlv_val = reader.take(tlv_len).ok_or(())?;
++        if tlv_type != SRV6_L3_SERVICE_TLV {
++            continue;
++        }
++        let mut tlv = Reader(tlv_val);
++        let _reserved = tlv.u8().ok_or(())?;
++        while !tlv.is_empty() {
++            let sub_type = tlv.u8().ok_or(())?;
++            let sub_len = usize::from(tlv.u16().ok_or(())?);
++            let sub_val = tlv.take(sub_len).ok_or(())?;
++            if sub_type != SRV6_SID_INFO_SUB_TLV {
++                continue;
++            }
++            let mut sub = Reader(sub_val);
++            let _reserved1 = sub.u8().ok_or(())?;
++            let sid = sub.array::<16>().ok_or(())?;
++            let flags = sub.u8().ok_or(())?;
++            let behavior = sub.u16().ok_or(())?;
++            let _reserved2 = sub.u8().ok_or(())?;
++            let mut structure = None;
++            while !sub.is_empty() {
++                let ss_type = sub.u8().ok_or(())?;
++                let ss_len = usize::from(sub.u16().ok_or(())?);
++                let ss_val = sub.take(ss_len).ok_or(())?;
++                if ss_type == SRV6_SID_STRUCTURE_SUB_SUB_TLV {
++                    if ss_len != 6 {
++                        return Err(());
++                    }
++                    let st = Srv6SidStructure {
++                        locator_block_len: ss_val[0],
++                        locator_node_len: ss_val[1],
++                        function_len: ss_val[2],
++                        argument_len: ss_val[3],
++                        transposition_len: ss_val[4],
++                        transposition_offset: ss_val[5],
++                    };
++                    if !st.is_valid() {
++                        return Err(());
++                    }
++                    structure = Some(st);
++                }
++            }
++            if found.is_none() {
++                found = Some(Srv6PrefixSid {
++                    sid,
++                    flags,
++                    behavior,
++                    structure,
++                });
++            }
++        }
++    }
++    Ok(found)
++}
++
+ // RFC 7606 7: each attribute's own action when it is malformed. Attributes this
+ // speaker has no use for are checked only as far as that action needs.
+ fn judge(update: &mut Update, flags: u8, kind: u8, value: &[u8], whole: &[u8]) -> Judged {
+@@ -591,6 +658,18 @@ fn judge(update: &mut Update, flags: u8, kind: u8, value: &[u8], whole: &[u8]) -
+                 .collect();
+             Judged::Taken
+         }
++        PREFIX_SID => {
++            if class != (OPTIONAL | TRANSITIVE) {
++                return withdraw(UpdateFault::AttributeFlags);
++            }
++            match parse_prefix_sid(value) {
++                Ok(sid) => {
++                    update.prefix_sid = sid;
++                    Judged::Taken
++                }
++                Err(()) => withdraw(UpdateFault::OptionalAttribute),
++            }
++        }
+         MP_REACH if class != OPTIONAL => reset(UpdateFault::AttributeFlags, whole),
+         MP_REACH => reach(update, value, whole),
+         MP_UNREACH if class != OPTIONAL => reset(UpdateFault::AttributeFlags, whole),
+diff --git a/fabric/src/codec_tests.rs b/fabric/src/codec_tests.rs
+index ddfebfb89..dc89d0732 100644
+--- a/fabric/src/codec_tests.rs
++++ b/fabric/src/codec_tests.rs
+@@ -617,6 +617,7 @@ fn a_route_of_another_type_or_a_prefix_route_of_another_length_is_kept_as_it_cam
+         },
+     ];
+     let update = Message::Update(Update {
++        prefix_sid: None,
+         withdrawn: Vec::new(),
+         origin: None,
+         path: None,
+@@ -655,6 +656,7 @@ fn a_length_too_great_for_its_field_is_refused_never_cut_short() {
+         "a capability's length is one byte"
+     );
+     let many = Message::Update(Update {
++        prefix_sid: None,
+         withdrawn: Vec::new(),
+         origin: None,
+         path: None,
+@@ -709,3 +711,101 @@ fn a_repeated_unreach_ends_the_session() {
+         Fault::Update(UpdateFault::MalformedAttributeList)
+     );
+ }
++
++#[test]
++fn srv6_prefix_sid_attr40_loopback_tcp_and_unknown_subtlv() {
++    use std::io::{Read, Write};
++    use std::net::{TcpListener, TcpStream};
++    use super::{Srv6PrefixSid, Srv6SidStructure, PREFIX_SID, SRV6_L3_SERVICE_TLV, SRV6_SID_INFO_SUB_TLV};
++    let sid = Srv6PrefixSid {
++        sid: [0xfd, 0x1f, 0xb1, 0x5d, 0x3e, 0xc4, 0, 2, 0x14, 0, 0, 0x64, 0, 0, 0, 0],
++        flags: 0,
++        behavior: 20, // End.DT46 (RFC 8986 §4.8)
++        structure: Some(Srv6SidStructure::VIRTAX_DEFAULT),
++    };
++    let msg = Message::Update(Update {
++        origin: Some(Origin::Igp),
++        path: Some(vec![Segment { kind: SegmentKind::Sequence, numbers: vec![65001] }]),
++        reach: Some(MpReach::Evpn {
++            next_hop: IpAddr::V4(Ipv4Addr::new(10, 0, 0, 2)),
++            routes: vec![EvpnRoute::Prefix(PrefixRoute {
++                distinguisher: Distinguisher::Ipv4 { address: Ipv4Addr::new(10, 0, 0, 2), number: 1 },
++                segment: [0; 10],
++                tag: 0,
++                block: "10.64.0.0/24".parse().unwrap(),
++                gateway: Ipv4Addr::UNSPECIFIED,
++                label: Label([0, 0, 100]),
++            })],
++        }),
++        communities: vec![Community::Encapsulation(8), Community::RouterMac([2, 0, 10, 0, 0, 2])],
++        prefix_sid: Some(sid),
++        ..Update::default()
++    });
++    let wire_bytes = written(&msg).expect("encode EVPN Type 5 + Attr 40");
++    // 1. Real loopback TCP BGP transport check
++    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
++    let addr = listener.local_addr().unwrap();
++    let send_bytes = wire_bytes.clone();
++    let sender = std::thread::spawn(move || {
++        let mut s = TcpStream::connect(addr).unwrap();
++        s.write_all(&send_bytes).unwrap();
++    });
++    let (mut conn, _) = listener.accept().unwrap();
++    let mut rx = vec![0u8; wire_bytes.len()];
++    conn.read_exact(&mut rx).unwrap();
++    sender.join().unwrap();
++
++    assert_eq!(frame_length(&rx).unwrap(), Some(rx.len()));
++    match decode(&rx).unwrap() {
++        Decoded::Message(Message::Update(u)) => assert_eq!(u.prefix_sid, Some(sid)),
++        other => panic!("unexpected decoded message: {other:?}"),
++    }
++
++    // Helper: craft minimal BGP UPDATE frame with custom raw Attr 40 value
++    let make_upd = |attr40_val: &[u8]| -> Vec<u8> {
++        let mut attrs = vec![0x40, 1, 1, 0, 0x40, 2, 0]; // ORIGIN=IGP, AS_PATH=empty
++        attrs.extend_from_slice(&[0xc0, PREFIX_SID, attr40_val.len() as u8]);
++        attrs.extend_from_slice(attr40_val);
++        let mut body = vec![0, 0]; // withdrawn len = 0
++        body.extend_from_slice(&(attrs.len() as u16).to_be_bytes());
++        body.extend_from_slice(&attrs);
++        let mut frame = vec![0xff; 16];
++        let total = 19 + body.len();
++        frame.extend_from_slice(&(total as u16).to_be_bytes());
++        frame.push(2); // UPDATE
++        frame.extend_from_slice(&body);
++        frame
++    };
++
++    // 2. Inject REAL unknown Sub-Sub-TLV (type=99, len=4, [1,2,3,4]) inside SID Info Sub-TLV
++    let mut sub_body = vec![0u8]; // reserved1
++    sub_body.extend_from_slice(&sid.sid);
++    sub_body.extend_from_slice(&[0, 0, 20, 0]); // flags, behavior=End.DT46, reserved2
++    sub_body.extend_from_slice(&[99, 0, 4, 1, 2, 3, 4]); // unknown Sub-Sub-TLV
++    let mut tlv_body = vec![0u8, SRV6_SID_INFO_SUB_TLV];
++    tlv_body.extend_from_slice(&(sub_body.len() as u16).to_be_bytes());
++    tlv_body.extend_from_slice(&sub_body);
++    let mut attr_with_unknown_ss = vec![SRV6_L3_SERVICE_TLV];
++    attr_with_unknown_ss.extend_from_slice(&(tlv_body.len() as u16).to_be_bytes());
++    attr_with_unknown_ss.extend_from_slice(&tlv_body);
++    match decode(&make_upd(&attr_with_unknown_ss)).unwrap() {
++        Decoded::Message(Message::Update(u)) => {
++            assert_eq!(u.prefix_sid.unwrap().behavior, 20);
++            assert!(u.prefix_sid.unwrap().structure.is_none());
++        }
++        other => panic!("unknown Sub-Sub-TLV should be skipped, got {other:?}"),
++    }
++
++    // 3. Valid Attr 40 containing ONLY non-L3-Service TLV (Label-Index TLV 1) -> Taken, NOT withdrawn
++    let label_index_only = [1u8, 0, 7, 0, 0, 0, 0, 0, 0, 42];
++    match decode(&make_upd(&label_index_only)).unwrap() {
++        Decoded::Message(Message::Update(u)) => assert_eq!(u.prefix_sid, None),
++        other => panic!("non-SRv6-L3-Service Attr 40 must not withdraw, got {other:?}"),
++    }
++
++    // 4. Malformed/truncated Attr 40 -> RFC 7606 treat-as-withdraw (OptionalAttribute)
++    match decode(&make_upd(&[SRV6_L3_SERVICE_TLV, 0, 5, 0])).unwrap() {
++        Decoded::Withdrawn { why, .. } => assert_eq!(why, UpdateFault::OptionalAttribute),
++        other => panic!("truncated Attr 40 must treat-as-withdraw, got {other:?}"),
++    }
++}
+diff --git a/fabric/src/session_tests.rs b/fabric/src/session_tests.rs
+index 35d05177f..7f5793810 100644
+--- a/fabric/src/session_tests.rs
++++ b/fabric/src/session_tests.rs
+@@ -950,6 +950,7 @@ async fn an_open_with_our_own_identifier_is_refused() {
+ 
+ fn misshapen_update(count: usize) -> Message {
+     Message::Update(Update {
++        prefix_sid: None,
+         withdrawn: Vec::new(),
+         origin: None,
+         path: None,
+diff --git a/fabric/src/wire.rs b/fabric/src/wire.rs
+index c9bed5b73..b49451524 100644
+--- a/fabric/src/wire.rs
++++ b/fabric/src/wire.rs
+@@ -6,7 +6,7 @@ use ipnet::Ipv4Net;
+ 
+ use crate::codec::{
+     Community, EvpnRoute, Ipv4NextHop, LONGEST, Label, Message, MpReach, MpUnreach, Origin,
+-    PrefixRoute, Segment, SegmentKind, Update, written,
++    PrefixRoute, Segment, SegmentKind, Srv6PrefixSid, Update, written,
+ };
+ use crate::config::{AsNumber, EndpointAddress};
+ 
+@@ -219,6 +219,26 @@ pub fn announce(own: Own, prefixes: &[Prefix]) -> Vec<Message> {
+         .collect()
+ }
+ 
++/// Announces EVPN Route Type 5 prefixes carrying an RFC 9252 SRv6 Prefix-SID
++/// Attribute (Type 40), e.g., `End.DT46` (behavior = 20) for dual-stack tenants.
++#[must_use]
++pub fn announce_srv6(own: Own, prefixes: &[Prefix], sid: Srv6PrefixSid) -> Vec<Message> {
++    let mut by_targets: BTreeMap<&Targets, Vec<&Prefix>> = BTreeMap::new();
++    for prefix in prefixes {
++        by_targets.entry(&prefix.targets).or_default().push(prefix);
++    }
++    by_targets
++        .into_iter()
++        .flat_map(|(targets, prefixes)| {
++            packed(&prefixes, |chunk| {
++                let mut upd = announcing(own, targets, chunk);
++                upd.prefix_sid = Some(sid);
++                upd
++            })
++        })
++        .collect()
++}
++
+ #[must_use]
+ pub fn withdraw(endpoint: EndpointAddress, prefixes: &[Prefix]) -> Vec<Message> {
+     packed(prefixes, |chunk| Update {
+@@ -375,7 +395,8 @@ fn is_end_of_rib(update: &Update) -> Option<Family> {
+         && update.origin.is_none()
+         && update.path.is_none()
+         && update.reach.is_none()
+-        && update.communities.is_empty();
++        && update.communities.is_empty()
++        && update.prefix_sid.is_none();
+     match &update.unreach {
+         None if bare => Some(Family::Ipv4),
+         Some(MpUnreach::Evpn(routes)) if bare && routes.is_empty() => Some(Family::Evpn),
