@@ -1,7 +1,10 @@
+# SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception
+# Reference patch against boxd-sh/virtax v0.1.25 (b04059eb6) — context lines follow upstream Core license.
 diff --git a/worker/network/src/network.rs b/worker/network/src/network.rs
+index 4c119c126..210fc531d 100644
 --- a/worker/network/src/network.rs
 +++ b/worker/network/src/network.rs
-@@ -95,6 +95,7 @@
+@@ -97,6 +97,7 @@ pub(crate) const EDGES: &str = "edges";
  #[derive(Clone, Copy, Debug)]
  pub(crate) enum Program {
      AtTheMachine,
@@ -9,7 +12,7 @@ diff --git a/worker/network/src/network.rs b/worker/network/src/network.rs
      AtTheConnectedMachine,
      FromTheFabric,
      FromTheNames,
-@@ -134,6 +135,7 @@
+@@ -135,6 +136,7 @@ impl Program {
      pub(crate) const fn name(self) -> &'static str {
          match self {
              Self::AtTheMachine => "at_the_machine",
@@ -17,7 +20,7 @@ diff --git a/worker/network/src/network.rs b/worker/network/src/network.rs
              Self::AtTheConnectedMachine => "at_the_connected_machine",
              Self::FromTheFabric => "from_the_fabric",
              Self::FromTheNames => "from_the_names",
-@@ -983,6 +985,13 @@
+@@ -1077,6 +1079,13 @@ impl Network {
          self.look_soon(name.as_str(), index);
          let set = started.elapsed();
          let pin = self.settings.pins.join(TAPS).join(name.as_str());

@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: GPL-2.0-only
+# Matches upstream boxd-sh/virtax REUSE.toml for worker/ebpf/** (verified identical on 91f574d and v0.1.25).
 diff --git a/worker/ebpf/src/main.rs b/worker/ebpf/src/main.rs
 index 4656d2f..f69d2df 100644
 --- a/worker/ebpf/src/main.rs
