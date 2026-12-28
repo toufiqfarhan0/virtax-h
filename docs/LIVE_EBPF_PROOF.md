@@ -104,10 +104,22 @@ Icmp6InNeighborSolicits: 0 -> 0
 ```
 *Note: `mch_81ef5be79eeacf3f0dab`, `dsk_d38d53f4c8eb96ce84f5`, and `net_52bd0ca047977d19eeeb` were cleaned up automatically via `trap cleanup EXIT`.*
 
+## Update: Verified Clean Build & Kernel Verifier Pass on `v0.1.25` (`b04059eb6`)
+On **28 December 2026**, after upstream released `v0.1.24` and **`v0.1.25`** (cluster rules 13 — still containing `worker/network/tests/programs.rs:811:fn ipv6_is_dropped()`), we tested our exact patches in a detached `v0.1.25` worktree (`/tmp/virtax-0125`):
+- `worker/ebpf/src/main.rs` is **byte-for-byte identical** between `v0.1.23` and `v0.1.25`.
+- `worker/network/src/network.rs` shifted `Program::at_the_tap(scope)` from line `988` → **`1082`**; [`patches/virtax-worker-network-ipv6.patch`](../patches/virtax-worker-network-ipv6.patch) is now rebased to **`v0.1.25`**.
+- Rebuilt and verified on `6.18.0-boxd6`:
+```text
+Preparing worktree (detached HEAD b04059eb6)
+    Finished `release` profile [optimized + debuginfo] target(s) in 12.81s
+PASS: kernel BPF verifier ACCEPTED at_the_machine on Linux 6.18.0-boxd6!
+PASS: kernel BPF verifier ACCEPTED at_the_ipv6_machine on Linux 6.18.0-boxd6!
+```
+
 ## Patch Files Saved in This Repo
-- Diff against `boxd-sh/virtax` (`91f574d`): [`patches/virtax-worker-ebpf-ipv6.patch`](../patches/virtax-worker-ebpf-ipv6.patch)
-- Reference `worker/network` attach diff: [`patches/virtax-worker-network-ipv6.patch`](../patches/virtax-worker-network-ipv6.patch)
-- Verified Aya eBPF module: [`patches/worker/ebpf/src/ndp_aya.rs`](../patches/worker/ebpf/src/ndp_aya.rs)
+- Diff against `boxd-sh/virtax` (`91f574d` & **`v0.1.25`** `b04059eb6`, identical): [`patches/virtax-worker-ebpf-ipv6.patch`](../patches/virtax-worker-ebpf-ipv6.patch)
+- Reference `worker/network` attach diff (rebased to **`v0.1.25`**, line `1082`): [`patches/virtax-worker-network-ipv6.patch`](../patches/virtax-worker-network-ipv6.patch)
+- Verified Aya eBPF module (`GPL-2.0-only`): [`patches/worker/ebpf/src/ndp_aya.rs`](../patches/worker/ebpf/src/ndp_aya.rs)
 
 ## Honest Scope Note
 - **What ran live:** `at_the_ipv6_machine` was attached via an `aya 0.16` loader sharing `/sys/fs/bpf/virtax-net` pinned maps directly onto the live Virtax `0.1.23` tap (`virtax-xe604e43`), leaving the stock `/usr/local/bin/virtax-worker` binary untouched. The host tap had `arp on` + static IPv6 addresses/neighbor entries configured to answer L3 `ping6` and HTTP/IPv6 requests.

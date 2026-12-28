@@ -15,17 +15,13 @@ Audited against the local reference guide (`Hackathon-Starter-Pack-Complete-Guid
 
 - **Hook & clarity in 10 seconds:** `README.md`, `/`, and `/pitch` all lead with the concrete gap (`eth0` MTU `1450`, IPv6 stuck `tentative`) and Roadmap Item `01`.
 - **Pre-filled demo, zero empty states (`15-winning-secrets`, `28-testing-at-hackathons`):** `/workspace` boots pre-seeded with `virtax-prod-eu`, realistic firewall rules, and 1-click Packet Tracer scenarios (including `PMTUD (Type 2)`).
-- **80/20 automated verification:** `scripts/verify-all.ps1` runs 14 Rust unit tests, 4 CLI smoke commands, 3 standalone `rustc` patch compiles, 6 TS parity tests, `tsc --noEmit`, and `next build` in one command.
+- **80/20 automated verification:** `scripts/verify-all.ps1` runs 14 Rust unit tests, 4 CLI smoke commands, 3 standalone `rustc` patch compiles, 7 TS parity tests (`tests/vectors/rfc_vectors.json`), `tsc --noEmit`, and `next build` in one command.
+- **License hygiene (`LICENSING.md`):** original standalone code is `Apache-2.0`; upstream-derived `worker/ebpf` patches carry `GPL-2.0-only` and `worker/network` / `control/bin` patches carry `PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception`, matching `boxd-sh/virtax/REUSE.toml` (`v0.1.25`).
 - **Secret & asset hygiene:** `.env` and `web/.env.local` are gitignored; zero hardcoded API keys or favicons exist in tracked source files.
-- **Honest limitations:** Every doc explicitly separates locally/VM-verified facts from uncompleted work (swapping `/usr/local/bin/virtax-worker` for live `curl -6` across Geneve UDP/6082).
-
-## Noted Minor Item (Intentionally Kept Exact)
-
-- `patches/worker/ebpf/src/ndp_aya.rs:12` emits 1 harmless `dead_code` warning (`constant IPV6 is never used`). Kept verbatim so the file matches the exact build accepted by the `6.18.0-boxd6` kernel BPF verifier.
+- **Honest limitations:** every doc explicitly separates live `v0.1.23` TCX-attached proof (`7 µs RS → 88B RA`, SLAAC, `ping6 0% loss`, HTTPv6 `200 OK`) and `v0.1.25` BPF verifier acceptance from uncompleted work (swapping `/usr/local/bin/virtax-worker` and multi-node Geneve `curl -6`).
 
 ## Remaining User-Only Actions Before 2 Jan 2027, 23:59 CET
 
-1. **Send credit-request DM/email** (with your boxd org ID, without naming the project) so `virtax-ipv6` stays up through **8 Jan 2027** judging.
-2. **Commit & push to public GitHub** (`https://github.com/toufiqfarhan0/virtax-h`), checking in incognito mode that README, links, and diagrams render cleanly.
-3. **Record ≤ 3:00 video** following `docs/DEMO.md` (1080p, clear mic, public or unlisted YouTube link tested in incognito).
-4. **Submit ≥ 2 hours before deadline** at `https://virtax.dev/hackathon/submit/` using the copy-ready text in `docs/SUBMISSION.md` (`2,638` chars, limit `40–3,000`).
+1. **Optional:** connect a card on boxd if you want +25 credits (Melchior already bumped quota to `16 vCPU × 32 GiB RAM` on 28 Dec 2026).
+2. **Record ≤ 3:00 video** following `docs/DEMO.md` (1080p, clear mic, public or unlisted YouTube link tested in incognito).
+3. **Submit ≥ 2 hours before deadline** at `https://virtax.dev/hackathon/submit/` using the copy-ready text in `docs/SUBMISSION.md` (`≤ 3,000` chars).

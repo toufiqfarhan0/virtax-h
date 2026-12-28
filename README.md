@@ -25,7 +25,7 @@ Routes: `/` (editorial landing) · `/workspace` (interactive planner, packet tra
 
 ## What it is
 
-Today, `boxd-sh/virtax` (verified on `v0.1.23` `main`) is IPv4-only across its control plane and eBPF dataplane:
+Today, `boxd-sh/virtax` (live-captured on `v0.1.23`, re-verified against **`v0.1.25` `b04059eb6`** where `worker/network/tests/programs.rs:811` still asserts `fn ipv6_is_dropped()`) is IPv4-only across its control plane and eBPF dataplane:
 
 - `control/bin/src/network.rs` — `block_of` parses `std::net::Ipv4Addr` (32-bit) only.
 - `worker/ebpf/src/arp.rs` — responds to IPv4 ARP (`0x0806`) only.
@@ -50,16 +50,16 @@ Today, `boxd-sh/virtax` (verified on `v0.1.23` `main`) is IPv4-only across its c
 ## Architecture
 
 ```mermaid
-flowchart LR
-    Guest["OCI microVM (eth0, MTU 1450)"] -->|"NS / RS / IPv6 packet"| Tap["eBPF Tap Pipeline (worker/ebpf)"]
+flowchart TD
+    Guest["OCI microVM (eth0, MTU 1450)"] -->|"NS / RS / IPv6"| Tap["eBPF Tap (Order::First)"]
     Tap --> AntiSpoof["1. Anti-Spoof (DAD :: allowed)"]
-    AntiSpoof --> NDP["2. Inline NDP / SLAAC (NA 32B / RA 88B, RDNSS fe80::1)"]
-    NDP --> PMTUD["3. PMTUD Guard (ICMPv6 Type 2) + MSS Clamp 1390"]
+    AntiSpoof --> NDP["2. Inline NDP / SLAAC (NA 32B / RA 88B)"]
+    NDP --> PMTUD["3. PMTUD (Type 2) + MSS 1390"]
     PMTUD --> Isolation{"4. Destination Check"}
     Isolation -->|"fe80::1:53"| DNS["Gateway DNS Only"]
-    Isolation -->|"Same Net (Remote)"| Geneve["Geneve UDP/6082 Peer Worker"]
+    Isolation -->|"Same Net"| Geneve["Geneve UDP/6082"]
     Isolation -->|"Other Net / Node"| Drop["DROP (TC_ACT_SHOT)"]
-    Isolation -->|"External IPv6"| Egress["5. 128-bit Egress (MAX_RULES=32, fail-closed)"]
+    Isolation -->|"External IPv6"| Egress["5. 128-bit Egress (MAX_RULES=32)"]
 ```
 
 ```mermaid
@@ -187,7 +187,7 @@ All results below come directly from local execution:
   - `selftest` → `PASS: vx-ipv6 selftest verified (cluster=fd7e:e758:bbfc::/48, mtu=1450)`.
 - **TypeScript parity suite (`web/src/lib/ipv6.test.ts`):** `7 passed; 0 failed` (loads [`tests/vectors/rfc_vectors.json`](tests/vectors/rfc_vectors.json) directly and checks byte-for-byte parity with Rust core).
 - **Independent Python wire verifier ([`tests/interop/verify_ndp_frames.py`](tests/interop/verify_ndp_frames.py)):** independently decodes CLI `ndp` output (`NA 32B`, `RA 88B`, `A=1, L=0`, Option 5 MTU `1450`, Option 25 RDNSS `fe80::1`, RFC 4443 checksums = `0x0000`).
-- **Live Linux kernel BPF verifier & end-to-end tap proof (`6.18.0-boxd6`, `aya 0.16`, `bpf-linker 0.13.0`, upstream `91f574d`):** patched `virtax-worker-ebpf` compiled cleanly in `1.31s` with zero warnings, **BOTH** `at_the_machine` and `at_the_ipv6_machine` were **ACCEPTED by the live kernel BPF verifier**, and attaching `at_the_ipv6_machine` live at `TCX ingress Order::First` on real Virtax `0.1.23` microVM `mch_81ef5be79eeacf3f0dab` (`virtax-xe604e43`, reusing `/sys/fs/bpf/virtax-net` pinned maps) proved **7 µs inline `RS → 88B RA`**, SLAAC autoconfiguration (`fd1f:b15d:3ec4:4000:0:aff:fe40:2/64`), `tentative` cleared, **`ping6` 0% loss** (`0.210 ms` / `0.224 ms` avg), and **HTTP/IPv6 `200 OK` (`vx-ipv6-live-ok`)** (`DBG [19,0,0,19,1,0,18,0]`) — captured verbatim in [`docs/LIVE_EBPF_PROOF.md`](docs/LIVE_EBPF_PROOF.md).
+- **Live Linux kernel BPF verifier & end-to-end tap proof (`6.18.0-boxd6`, `aya 0.16`, `bpf-linker 0.13.0`):** patched `virtax-worker-ebpf` compiled cleanly with zero warnings and **BOTH** `at_the_machine` and `at_the_ipv6_machine` were **ACCEPTED by the live kernel BPF verifier** on both `91f574d` (`0.1.23`, `1.31s`) and **`v0.1.25` (`b04059eb6`, `12.81s`)**. Attaching `at_the_ipv6_machine` live at `TCX ingress Order::First` on real Virtax `0.1.23` microVM `mch_81ef5be79eeacf3f0dab` (`virtax-xe604e43`, reusing `/sys/fs/bpf/virtax-net` pinned maps) proved **7 µs inline `RS → 88B RA`**, SLAAC autoconfiguration (`fd1f:b15d:3ec4:4000:0:aff:fe40:2/64`), `tentative` cleared, **`ping6` 0% loss** (`0.210 ms` / `0.224 ms` avg), and **HTTP/IPv6 `200 OK` (`vx-ipv6-live-ok`)** (`DBG [19,0,0,19,1,0,18,0]`) — captured verbatim in [`docs/LIVE_EBPF_PROOF.md`](docs/LIVE_EBPF_PROOF.md).
 - **Live Virtax 0.1.23 cluster (`virtax-ipv6` on boxd `fra`, kernel `6.18.0-boxd6`, ABI 2):** real busybox microVM `mch_2c79fc0c70916c4d0308` (and automated `verify_live_virtax.sh` rerun `mch_8ab1ffca707431fb48c7`) booted and proved `eth0 mtu 1450` and **`inet6 fe80::aff:fe40:2/64 scope link tentative`** before our eBPF attach — captured verbatim in [`docs/LIVE_PROOF.md`](docs/LIVE_PROOF.md).
 - **Browser E2E:** verified live in Chrome across `/`, `/workspace` (all 6 sidebar tabs), `/pitch` (all 8 slides), and `/api/health`.
 
@@ -204,7 +204,7 @@ All results below come directly from local execution:
 
 See [`patches/PATCHES.md`](patches/PATCHES.md) for full details:
 
-| Upstream File (`boxd-sh/virtax` v0.1.23) | `vx-ipv6` Module |
+| Upstream File (`boxd-sh/virtax` `v0.1.25`) | `vx-ipv6` Module |
 | --- | --- |
 | `worker/ebpf/src/arp.rs` | `patches/worker/ebpf/src/ndp.rs` |
 | `worker/ebpf/src/dhcp.rs` | `crates/vx-ipv6-core/src/ndp.rs` |
@@ -238,6 +238,7 @@ Never commit `.env` or `web/.env.local`.
 ```text
 ├── Cargo.toml
 ├── LICENSE
+├── LICENSING.md            # SPDX split matching boxd-sh/virtax REUSE.toml (v0.1.25)
 ├── .env.example
 ├── assets/
 │   └── screenshots/        # Verified landing & workspace screenshots (no /pitch slides)
@@ -282,4 +283,8 @@ Never commit `.env` or `web/.env.local`.
 
 ## License
 
-Apache-2.0 — see [`LICENSE`](LICENSE). You own what you build on top of Virtax; Virtax itself remains under its own license.
+Dual-context licensing aligned with `boxd-sh/virtax` `v0.1.25` `REUSE.toml` — see [`LICENSING.md`](LICENSING.md):
+
+- Original standalone code (`crates/`, `web/`, `tests/`, `scripts/`, `docs/`, `patches/proto/ipv6_extension.proto`): **`Apache-2.0`** ([`LICENSE`](LICENSE)).
+- Upstream-targeted eBPF patches (`patches/worker/ebpf/**`, `patches/virtax-worker-ebpf-ipv6.patch`): **`GPL-2.0-only`**.
+- Core-targeted patches (`patches/control/network_v6.rs`, `patches/virtax-worker-network-ipv6.patch`): **`PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception`**.
