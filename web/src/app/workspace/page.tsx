@@ -536,7 +536,7 @@ export default function WorkspacePage() {
                   { label: "Cluster Prefix", value: plan.clusterUla },
                   { label: "MTU / MSS", value: `${VIRTAX_IPV6_MTU} / ${IPV6_TCP_MSS_CLAMP} B` },
                   { label: "Rule Cap", value: `${MAX_RULES} rules / net` },
-                  { label: "Checks", value: "14 Rust · 7 TS · BPF" },
+                  { label: "Checks", value: "18 Rust · 7 TS · 41 BPF" },
                 ].map((stat) => (
                   <div
                     key={stat.label}

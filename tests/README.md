@@ -61,7 +61,7 @@ sudo cargo run --release -- /path/to/virtax-worker-ebpf
 
 Covers IPv4/ARP pass-through (`78–79 ns/pkt`), MAC & IPv6 anti-spoofing, rogue-RA/Redirect/`R=1` NA drops, fragment extension-header drop, RFC 3810 Hop-by-Hop Router Alert MLDv2 pass (`hop_limit = 1`), `::` DAD NS unicast-node drop, guest external NS egress drop, gateway `:53` pass / `:22` drop, `VX_NODES6` node-guard, `EGRESS_UNSET` / `EGRESS_NONE` / `Rules` deny `::/0`, bounded-TLV TCP SYN MSS `1440 → 1390` clamping (even, 2-`NOP`, and odd 1-`NOP` offsets), and exact NA/RA/TCP `0x0000` checksum checks. Verbatim output: [`../docs/BPF_TEST_RUN_PROOF.md`](../docs/BPF_TEST_RUN_PROOF.md).
 
-## 4. Live 2-Spine SRv6 Multi-Path & Failover Lab (`tests/live/verify_srv6_multipath.sh`)
+## 4. Live Active-Active 2-Spine SRv6 ECMP & Dual-Stack Lab (`tests/live/verify_srv6_multipath.sh`)
 
 On any Linux host with `iproute2`, `tcpdump`, and `python3` (kernel ≥ 6.17):
 
@@ -69,9 +69,18 @@ On any Linux host with `iproute2`, `tcpdump`, and `python3` (kernel ≥ 6.17):
 sudo bash tests/live/verify_srv6_multipath.sh
 ```
 
-Builds 6 isolated network namespaces (`guest-a ↔ worker-1 ↔ {spine-a, spine-b} ↔ worker-2 ↔ guest-b`, tenant MTU `1420`, underlay MTU `1500`), verifies `ping -6` 0% loss, `133,210 B` bulk HTTP/IPv6 SHA-256 match, SRH Type 4 (`segleft=1 → 0`, `options [mss 1360]`), live failover to `spine-b` (`3498 / 21` → `3498 / 21`), and cleans up all 6 namespaces via `trap EXIT`. Verbatim output: [`../docs/SRV6_FABRIC_PROOF.md`](../docs/SRV6_FABRIC_PROOF.md).
+Builds 6 isolated netns (tenant MTU `1420`, IPv6-only underlay MTU `1500`, spine tag `0x01` matching `action End`, native equal-weight `nexthop encap seg6` multipath), asserts **40/40 IPv6 (`End.DT6`)** + **40/40 IPv4-in-SRv6 (`End.DX4`)** split across **both** spines simultaneously, verifies SRH Type 4 (`options [mss 1360]`), brings down `spine-a` mid-test to prove `0%` loss dual-stack failover to `spine-b`, and cleans up all 6 netns.
 
-## 5. UI Routes to Check Locally
+## 5. SRv6 `at_the_srv6_fabric` Kernel `BPF_PROG_TEST_RUN` Suite (`tests/bpf_srv6_test_run/`)
+
+```bash
+cd tests/bpf_srv6_test_run
+sudo cargo run --release -- /path/to/virtax-worker-ebpf
+```
+
+Runs **13 raw Ethernet assertions** straight inside `at_the_srv6_fabric` (`41–77 ns/pkt`, `way0=31 / way1=33` across 64 RFC 8200 flow labels, `last_entry=255` overflow guard, `20/20` in-kernel failover, fail-closed all-ways-inactive). Verbatim output: [`../docs/SRV6_FABRIC_PROOF.md`](../docs/SRV6_FABRIC_PROOF.md).
+
+## 6. UI Routes to Check Locally
 
 Start with `cd web && npm run start`:
 - `http://localhost:3000/` — Editorial landing page

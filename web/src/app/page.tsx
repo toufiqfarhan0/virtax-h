@@ -69,6 +69,20 @@ const UPSTREAM_ROWS = [
     status: "SCHEMA READY",
     tone: "bg-[#E3E0D7] text-[#3E424A]",
   },
+  {
+    file: "fabric/src/{codec,codec/read,wire}.rs",
+    limit: "No RFC 9252 SRv6 Prefix-SID (Attr 40)",
+    patch: "patches/virtax-fabric-srv6.patch",
+    status: "202/202 FABRIC",
+    tone: "bg-[#DCEAE1] text-[#1F4E37]",
+  },
+  {
+    file: "worker/ebpf/src/fabric.rs",
+    limit: "IPv4-only ECMP; no SRH Type 4 guard",
+    patch: "patches/worker/ebpf/src/srv6_fabric.rs",
+    status: "13/13 SRV6 BPF",
+    tone: "bg-[#DCEAE1] text-[#1F4E37]",
+  },
 ];
 
 export default function LandingPage() {
@@ -139,15 +153,15 @@ export default function LandingPage() {
                       Tests
                     </dt>
                     <dd className="mt-1 whitespace-nowrap font-mono text-[12.5px] font-semibold text-[#1E2024]">
-                      14 Rust · 7 TS
+                      18 Rust · 7 TS
                     </dd>
                   </div>
                   <div>
                     <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#7D828D]">
-                      BPF Verifier
+                      Kernel BPF
                     </dt>
                     <dd className="mt-1 whitespace-nowrap font-mono text-[12.5px] font-semibold text-[#1F4E37]">
-                      2/2 ACCEPTED
+                      41/41 PASS
                     </dd>
                   </div>
                 </dl>
@@ -243,7 +257,7 @@ export default function LandingPage() {
                 Upstream Integration &amp; Verification
               </p>
               <h2 className="font-display mt-3 text-[clamp(30px,3.8vw,46px)] font-semibold leading-[1.06] tracking-[-0.03em] text-[#1E2024]">
-                Six Virtax files mapped end-to-end.
+                Eight Virtax integration points mapped end-to-end.
               </h2>
             </div>
 
@@ -304,27 +318,33 @@ bash tests/live/verify_live_virtax.sh   # Linux KVM >= 6.17`}</code>
                     Verified
                   </div>
                   <p className="mt-1.5 text-[14.5px] leading-[1.6] text-[#3E424A]">
-                    14/14 Rust tests, 7/7 TS parity tests loading{" "}
-                    <code className="font-mono text-[12.5px]">rfc_vectors.json</code>,
-                    independent Python NA/RA verifier, 3/3 standalone{" "}
-                    <code className="font-mono text-[12.5px]">rustc</code> patch
-                    compiles, live Virtax 0.1.23 microVM capture, and live{" "}
-                    <code className="font-mono text-[12.5px]">6.18.0-boxd6</code>{" "}
-                    BPF verifier acceptance (2/2 classifiers, zero warnings).
+                    18/18 Rust tests, 7/7 TS parity tests, Python NA/RA verifier,
+                    28/28 <code className="font-mono text-[12.5px]">at_the_ipv6_machine</code> +
+                    13/13 <code className="font-mono text-[12.5px]">at_the_srv6_fabric</code>{" "}
+                    Linux <code className="font-mono text-[12.5px]">BPF_PROG_TEST_RUN</code>,
+                    202/202 <code className="font-mono text-[12.5px]">virtax-fabric</code>{" "}
+                    EVPN BGP tests (RFC 9252 Attr 40 over TCP), live Virtax 0.1.23 microVM
+                    (7 µs RS→RA, 133 KB SHA-256, point-fork), and active-active 2-spine
+                    dual-stack SRv6 ECMP (40/40 IPv6 + 40/40 IPv4).
                   </p>
                 </div>
                 <div className="border-t border-[#DDD9CF] pt-4">
                   <div className="font-mono text-[11px] uppercase tracking-[0.12em] text-[#5D626D]">
-                    Remaining stretch
+                    Honest scope
                   </div>
                   <p className="mt-1.5 text-[14.5px] leading-[1.6] text-[#3E424A]">
-                    Inline RS→RA synthesis inside{" "}
-                    <code className="font-mono text-[12.5px]">ndp_aya.rs</code>,
-                    swapping <code className="font-mono text-[12.5px]">virtax-worker</code>,
-                    and attaching <code className="font-mono text-[12.5px]">at_the_ipv6_machine</code>{" "}
-                    in <code className="font-mono text-[12.5px]">worker/network/src/network.rs</code>{" "}
-                    for live <code className="font-mono text-[12.5px]">curl -6</code>{" "}
-                    over Geneve UDP/6082.
+                    Live tap proof attached via <code className="font-mono text-[12.5px]">aya</code>{" "}
+                    loader leaving stock <code className="font-mono text-[12.5px]">virtax-worker</code>{" "}
+                    untouched; multi-node Geneve <code className="font-mono text-[12.5px]">curl -6</code>{" "}
+                    needs a 2-node cluster.{" "}
+                    <code className="font-mono text-[12.5px]">virtax-fabric-srv6.patch</code>{" "}
+                    is verified via unit + loopback TCP tests (not yet peered with an external ToR switch);
+                    SRv6 lab ran across Linux netns using{" "}
+                    <code className="font-mono text-[12.5px]">End.DT6</code> +{" "}
+                    <code className="font-mono text-[12.5px]">End.DX4</code> because{" "}
+                    <code className="font-mono text-[12.5px]">6.18.0-boxd6</code> lacks{" "}
+                    <code className="font-mono text-[12.5px]">CONFIG_NET_VRF</code> for{" "}
+                    <code className="font-mono text-[12.5px]">End.DT46</code>.
                   </p>
                 </div>
               </div>

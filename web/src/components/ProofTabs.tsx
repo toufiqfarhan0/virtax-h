@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Copy } from "@phosphor-icons/react";
 
-type TabKey = "microvm" | "bpf" | "diff";
+type TabKey = "microvm" | "bpf" | "srv6" | "diff";
 
 const RECEIPTS: Record<
   TabKey,
@@ -52,7 +52,37 @@ default via fe80::1 dev eth0  metric 1024
 --- fd1f:b15d:3ec4:4000::1 ping statistics ---
 3 packets transmitted, 3 packets received, 0% packet loss (avg 0.224 ms)
 HTTP/1.0 200 OK -> vx-ipv6-live-ok
-DBG [total, noconf, notap, matched_tap, redir(7), drop(2), ok(0), next(-1)] = [19, 0, 0, 19, 1, 0, 18, 0]`,
+DBG [total, noconf, notap, matched_tap, redir(7), drop(2), ok(0), next(-1)] = [19, 0, 0, 19, 1, 0, 18, 0]
+
+# Hardened v0.1.25 BPF_PROG_TEST_RUN (28/28):
+IPv4/ARP TCX_NEXT: 78-79 ns/pkt | drops: 97-322 ns/pkt | MSS 1440->1390: 670-790 ns/pkt
+NS -> 32B NA: 2,090 ns/pkt | RS -> 88B RA: 2,180 ns/pkt | all NA/RA/TCP csum: 0x0000`,
+  },
+  srv6: {
+    label: "SRv6 + EVPN BGP",
+    file: "docs/SRV6_FABRIC_PROOF.md",
+    heading: "Active-active 2-spine ECMP, 202/202 virtax-fabric tests, 13/13 SRv6 BPF.",
+    note: "Built directly on laurci's feedback: native dual-stack SRv6 ECMP (End.DT6 + End.DX4, spine tag 0x01) on 6.18.0-boxd6, RFC 9252 Attribute 40 patched into real boxd-sh/virtax v0.1.25 fabric/, and called at_the_srv6_fabric eBPF classifier verified in-kernel.",
+    code: `# 1. Live active-active 2-spine ECMP + dual-stack (tests/live/verify_srv6_multipath.sh):
+V6_ECMP_MODE=native_nexthop_via_multipath   (End.DT6 table 254, ECMP_V6_FLOWS_OK=40/40 x 133,210 B)
+  spine-a: 273 pkts (46,340 B) | spine-b: 250 pkts (42,426 B)
+V4_ECMP_MODE=native_lwt_multipath           (End.DX4 nh4,       ECMP_V4_FLOWS_OK=40/40 x 133,210 B)
+  spine-a: 247 pkts            | spine-b: 273 pkts
+Failover (spine-a down): ping6 0% loss (0.083-0.104 ms), ping4 0% loss (0.088-0.108 ms)
+  spine-a delta=0 | spine-b delta=+30 pkts | v4+v6 133,210 B SHA-256 EXACT MATCH
+Wire: RT6 (len=4, type=4, segleft=1 -> 0, [1]fd1f:b15d:3ec4:a01:100:1::) options [mss 1360]
+
+# 2. Real boxd-sh/virtax v0.1.25 fabric/ EVPN BGP patch (patches/virtax-fabric-srv6.patch):
+cargo test -p virtax-fabric --lib -> ok. 202 passed; 0 failed; 2 ignored (25.41s)
+  incl. TCP loopback, unknown Sub-Sub-TLV skip, Label-Index pass, malformed withdraw
+
+# 3. Called eBPF classifier at_the_srv6_fabric (13/13 BPF_PROG_TEST_RUN):
+PASS [01] ipv4_bypass_tcx_next         41 ns/pkt
+PASS [03] valid_2sid_srh_accept        77 ns/pkt
+PASS [05] ecmp_64_flows_hit_both       way0=31 way1=33
+PASS [10] drop_srh_last_entry_255      72 ns/pkt
+PASS [12] in_kernel_failover_spine_b   20/20 flows -> way=1
+ALL 13/13 SRv6 BPF_PROG_TEST_RUN ASSERTIONS PASSED!`,
   },
   diff: {
     label: "Upstream Diff",
