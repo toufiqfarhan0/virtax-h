@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: Apache-2.0
+// Matches upstream boxd-sh/virtax REUSE.toml Edge license for machine/**.
 syntax = "proto3";
 
 package virtax.machine.v6;

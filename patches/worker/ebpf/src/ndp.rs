@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Matches upstream boxd-sh/virtax REUSE.toml for worker/ebpf/**.
 //! Drop-in IPv6 extension for `boxd-sh/virtax/worker/ebpf/src/ndp.rs`.
 //! Replaces IPv4-only `arp.rs` logic for ICMPv6 Neighbor Solicitation (type 135)
 //! and Router Solicitation (type 133) directly inside the tap TC eBPF program.

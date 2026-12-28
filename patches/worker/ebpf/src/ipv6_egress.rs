@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Matches upstream boxd-sh/virtax REUSE.toml for worker/ebpf/**.
 //! Drop-in IPv6 extension for `boxd-sh/virtax/worker/ebpf/src/egress.rs`.
 //! Widens `within(Address, Block)` from 32-bit IPv4 masks to 128-bit IPv6 masks
 //! while keeping Virtax's exact `MOST_RULES = 32` verifier-safe bounded loop.

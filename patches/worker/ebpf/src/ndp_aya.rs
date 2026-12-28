@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: GPL-2.0-only
+// Matches upstream boxd-sh/virtax REUSE.toml for worker/ebpf/**.
 //! Dual-stack IPv6 NDP + SLAAC Router Advertisement + PMTUD TCX classifier for Virtax.
 //!
 //! Designed to run at `TCX ingress` `Order::First` ahead of `at_the_machine`:

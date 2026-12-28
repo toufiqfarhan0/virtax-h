@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception
+// Target upstream path (control/bin/src/network.rs) follows Virtax Core licensing in REUSE.toml.
 //! Drop-in IPv6 block parsing for `boxd-sh/virtax/control/bin/src/network.rs`.
 //! Currently `network.rs::block_of` accepts only `std::net::Ipv4Addr` (32-bit).
 //! This module adds 128-bit `block_of_v6` and `within_addresses_v6`.
