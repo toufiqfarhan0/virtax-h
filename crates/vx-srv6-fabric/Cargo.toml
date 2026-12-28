@@ -1,0 +1,6 @@
+[package]
+name = "vx-srv6-fabric"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "RFC 8986 SRv6 SID allocation, RFC 8754 SRH codec, RFC 9252 EVPN BGP Prefix-SID, and MOST_WAYS=8 ECMP for Virtax"

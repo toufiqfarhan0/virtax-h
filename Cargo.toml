@@ -3,6 +3,7 @@ resolver = "2"
 members = [
     "crates/vx-ipv6-core",
     "crates/vx-ipv6-cli",
+    "crates/vx-srv6-fabric",
 ]
 
 [workspace.package]

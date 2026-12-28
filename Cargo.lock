@@ -12,3 +12,7 @@ dependencies = [
 [[package]]
 name = "vx-ipv6-core"
 version = "0.1.0"
+
+[[package]]
+name = "vx-srv6-fabric"
+version = "0.1.0"
