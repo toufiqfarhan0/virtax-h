@@ -1,25 +1,25 @@
 # SPDX-License-Identifier: GPL-2.0-only
-# Matches upstream boxd-sh/virtax REUSE.toml for worker/ebpf/** (verified identical on 91f574d and v0.1.25).
+# Matches upstream boxd-sh/virtax v0.1.26 (e16fa1628) REUSE.toml for worker/ebpf/**.
 diff --git a/worker/ebpf/src/main.rs b/worker/ebpf/src/main.rs
-index 4656d2f..f69d2df 100644
+index 4656d2f43..cc5cf9b29 100644
 --- a/worker/ebpf/src/main.rs
 +++ b/worker/ebpf/src/main.rs
-@@ -24,6 +24,7 @@ mod hairpin;
+@@ -24,6 +24,8 @@ mod hairpin;
  mod machine;
  mod maps;
  mod names;
 +mod ndp;
++mod srv6_fabric;
  mod nodes;
  mod packet;
  mod wrap;
-@@ -90,6 +91,26 @@ pub fn from_this_host(ctx: TcContext) -> i32 {
+@@ -90,6 +92,32 @@ pub fn from_this_host(ctx: TcContext) -> i32 {
      }
  }
  
-+
 +/// Companion TCX ingress classifier for dual-stack IPv6 NDP/SLAAC/PMTUD on a Virtax tap.
-+/// Designed to attach at `Order::First` ahead of `at_the_machine`; non-IPv6 frames
-+/// return `TC_ACT_UNSPEC` (`TCX_NEXT`) and fall straight through to IPv4/ARP.
++/// Attaches at `Order::First` ahead of `at_the_machine`; non-IPv6 frames return
++/// `TC_ACT_UNSPEC` (`TCX_NEXT`) and fall straight through to IPv4/ARP.
 +#[classifier]
 +pub fn at_the_ipv6_machine(mut ctx: TcContext) -> i32 {
 +    let Some(config) = maps::config() else {
@@ -34,6 +34,13 @@ index 4656d2f..f69d2df 100644
 +        return aya_ebpf::bindings::TC_ACT_UNSPEC;
 +    };
 +    ndp::handle_ipv6_action(&mut ctx, config, own)
++}
++
++/// Companion TCX classifier validating RFC 8754 SRH headers and running
++/// flow-sticky `MOST_WAYS = 8` ECMP selection with PerCpuArray counters.
++#[classifier]
++pub fn at_the_srv6_fabric(ctx: TcContext) -> i32 {
++    srv6_fabric::handle_srv6(&ctx)
 +}
 +
  fn not_configured() -> i32 {

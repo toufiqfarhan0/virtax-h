@@ -12,7 +12,7 @@ When asked whether to use a single **`End.DT46`** SID per tenant network or sepa
 | --- | --- | --- | --- |
 | **`End.DT46` (Recommended)** | **1** (`behavior = 20`) | **1** per prefix/VNI | Needs `CONFIG_NET_VRF` (`vrftable`) — **absent** in `6.18.0-boxd6` (`ip link add ... type vrf` → `Error: Unknown device type.`) |
 | `End.DT4` + `End.DT6` | **2** (`19` + `18`) | **2** | `End.DT6 table 254` works live; `End.DT4 table 254` returned `ICMP6 destination unreachable` without VRF |
-| **`End.DT6` + `End.DX4` (Live Lab)** | **2** (`18` + `4`) | **2** | **Both work live today with zero kernel rebuild** (`0%` loss, active-active ECMP!) |
+| **`End.DT6` + `End.DX4` (Live Lab)** | **2** (`18` + `17`; lab SID tag `0x0400`) | **2** | **Both work live today with zero kernel rebuild** (`0%` loss, active-active ECMP!) |
 
 - **Long-term recommendation for Virtax `fabric/`:** standardize on **`End.DT46`** (1× SID, 1× RFC 9252 BGP Attribute Type 40 per tenant VNI, half the BGP/FIB state; in eBPF decap it is just branching on inner IP version `4` vs `6`).
 - **Today on `6.18.0-boxd6` (no kernel rebuild):** **`End.DT6 table 254`** (IPv6) + **`End.DX4 nh4`** (IPv4) both run natively across active-active 2-spine ECMP.

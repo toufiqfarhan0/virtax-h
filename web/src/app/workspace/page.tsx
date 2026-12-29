@@ -557,10 +557,10 @@ export default function WorkspacePage() {
                   Live hardware &amp; Linux 6.18.0-boxd6 receipts
                 </div>
                 <pre className="mt-3 overflow-x-auto pb-1 font-mono text-[12px] leading-[1.82] text-[#1E2024]">
-                  <code>{`PASS: guest eth0 MTU is 1450 (mch_2c79fc0c70916c4d0308 -> tentative on stock 0.1.23)
-PASS: kernel BPF verifier ACCEPTED at_the_machine & at_the_ipv6_machine (91f574d & v0.1.25)
-PASS: live TCX Order::First on mch_81ef5be79eeacf3f0dab -> 7 us RS->RA (88B), SLAAC, ping6 0% loss
-PASS: guest wget http://[fd1f:b15d:3ec4:4000::1]:8095/ -> HTTP/1.0 200 OK (vx-ipv6-live-ok)`}</code>
+                  <code>{`PASS: ctl-0 + worker-0 v0.1.26 active (8879778c328afbbf, RULES 5-14, taps-v6/ ready)
+PASS: vx machine create (no loader, no arp on) -> fd1f:b15d:3ec4:4000:0:aff:fe40:2/64 dynamic
+PASS: 41/41 v0.1.26 BPF + 208 fabric (Reach.prefix_sid) + FRR 8.4.4 EVPN best #1 (attrlen 128)
+PASS: cross-VM Geneve UDP/6082 (MTU 1450) -> 0% loss, mss 1390, 1402B/1403B, 133,210 B SHA-256`}</code>
                 </pre>
               </div>
 
@@ -1114,10 +1114,11 @@ PASS: guest wget http://[fd1f:b15d:3ec4:4000::1]:8095/ -> HTTP/1.0 200 OK (vx-ip
                 <p className="mt-2 max-w-[60ch] text-[14.5px] text-[#5D626D]">
                   Standalone patch modules mapped to{" "}
                   <code className="font-mono text-[#1E2024]">boxd-sh/virtax</code>{" "}
-                  <code className="font-mono text-[#1E2024]">v0.1.25</code>{" "}
-                  (<code className="font-mono text-[#1E2024]">b04059eb6</code>; live tap capture recorded on{" "}
-                  <code className="font-mono text-[#1E2024]">0.1.23</code> /{" "}
-                  <code className="font-mono text-[#1E2024]">91f574d</code>).
+                  <code className="font-mono text-[#1E2024]">v0.1.26</code>{" "}
+                  (<code className="font-mono text-[#1E2024]">e16fa1628</code>; live swapped{" "}
+                  <code className="font-mono text-[#1E2024]">virtax-worker</code>{" "}
+                  running beside stock <code className="font-mono text-[#1E2024]">0.1.23</code>{" "}
+                  <code className="font-mono text-[#1E2024]">ingress-0</code>).
                 </p>
               </div>
 

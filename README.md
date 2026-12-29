@@ -1,10 +1,10 @@
 # vx-ipv6
 
-Every Virtax microVM gets a real **IPv6 address** — with no L2 bridge, Geneve-safe MTU `1450`, inline Neighbor Discovery (RFC 4861), SLAAC Router Advertisements (RFC 4862 / RDNSS), and 128-bit eBPF egress filtering — **plus an SRv6 multi-path fabric + RFC 9252 EVPN BGP Prefix-SID layer** (`crates/vx-srv6-fabric/`, live 2-spine failover proof) built in response to `laurci`'s feedback.
+Every Virtax microVM gets a real **IPv6 address** — compiled into a real patched **`boxd-sh/virtax` `v0.1.26` `virtax-worker`** binary (`67 MB`), with no L2 bridge, Geneve-safe MTU `1450`, inline Neighbor Discovery (RFC 4861), SLAAC Router Advertisements (RFC 4862 / RDNSS), separate `taps-v6/` restart-safe pin recovery, direct Linux `bpf(2)` operator tooling (`scripts/vx-ipv6-ctl.py`), **plus an SRv6 multi-path fabric + RFC 9252 EVPN BGP Prefix-SID layer** (`PerCpuArray` counters, live 2-speaker TCP BGP FSM test, 2-spine failover proof).
 
 Built for the **[virtax holiday hackathon](https://virtax.dev/hackathon/)** (21 December 2026 – 2 January 2027, 23:59 CET). Targets **Virtax Roadmap Item `01 Easier to self-host → IPv6 for machines`**.
 
-Routes: `/` (editorial landing) · `/workspace` (interactive planner, packet tracer, firewall auditor, NDP/RA hex builder, patch map) · `/pitch` (8-slide BlockFrame deck) · `/api/health`.
+Optional visual companion UI: `/` (overview & snapshot) · `/architecture` (design, maps, `End.DT46`, MTU math, SPDX) · `/proofs` (full `v0.1.26` matrix & judge commands) · `/workspace` (planner, tracer, firewall auditor, NDP/RA hex builder, patch map) · `/pitch` (8-slide deck) · `/api/health`.
 
 ## Table of contents
 
@@ -28,7 +28,7 @@ Routes: `/` (editorial landing) · `/workspace` (interactive planner, packet tra
 
 ## What it is
 
-Today, `boxd-sh/virtax` (live-captured on `v0.1.23`, re-verified against **`v0.1.25` `b04059eb6`** where `worker/network/tests/programs.rs:811` still asserts `fn ipv6_is_dropped()`) is IPv4-only across its control plane and eBPF dataplane:
+Today, `boxd-sh/virtax` (live-captured on `v0.1.23`, re-verified against **`v0.1.26` `e16fa1628`** where `worker/network/tests/programs.rs:812` still asserts `fn ipv6_is_dropped()`) is IPv4-only across its control plane and eBPF dataplane:
 
 - `control/bin/src/network.rs` — `block_of` parses `std::net::Ipv4Addr` (32-bit) only.
 - `worker/ebpf/src/arp.rs` — responds to IPv4 ARP (`0x0806`) only.
@@ -114,14 +114,15 @@ Screenshots captured live from the running warm monochrome stone web app (`/` an
 
 | Category | Link |
 | --- | --- |
+| **Production Swapped `virtax-worker` (`v0.1.26`), 2-Speaker BGP & Geneve Proof** | [`docs/PROD_WORKER_PROOF.md`](docs/PROD_WORKER_PROOF.md) + [`scripts/install-worker-ipv6.sh`](scripts/install-worker-ipv6.sh) + [`scripts/vx-ipv6-ctl.py`](scripts/vx-ipv6-ctl.py) + [`tests/live/verify_prod_worker_e2e.sh`](tests/live/verify_prod_worker_e2e.sh) |
 | **SRv6 Active-Active ECMP, EVPN BGP & BPF Proof** | [`docs/SRV6_FABRIC_PROOF.md`](docs/SRV6_FABRIC_PROOF.md) + [`patches/virtax-fabric-srv6.patch`](patches/virtax-fabric-srv6.patch) + [`tests/bpf_srv6_test_run/`](tests/bpf_srv6_test_run/) + [`tests/live/verify_srv6_multipath.sh`](tests/live/verify_srv6_multipath.sh) |
 | **Live Hardened + Bulk + Point-Fork Proof** | [`docs/LIVE_HARDENED_PROOF.md`](docs/LIVE_HARDENED_PROOF.md) |
 | **Kernel `BPF_PROG_TEST_RUN` Matrix (28/28)** | [`docs/BPF_TEST_RUN_PROOF.md`](docs/BPF_TEST_RUN_PROOF.md) + [`tests/bpf_test_run/src/main.rs`](tests/bpf_test_run/src/main.rs) |
 | **Submission Copy Draft (≤ 3,000 chars)** | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) |
 | **Live MicroVM + IPv6 Gap Proof** | [`docs/LIVE_PROOF.md`](docs/LIVE_PROOF.md) |
 | **Live eBPF `RS → RA` / `ping6` / HTTPv6 Proof** | [`docs/LIVE_EBPF_PROOF.md`](docs/LIVE_EBPF_PROOF.md) |
-| **Upstream eBPF Classifier Patch** | [`patches/virtax-worker-ebpf-ipv6.patch`](patches/virtax-worker-ebpf-ipv6.patch) + [`patches/worker/ebpf/src/ndp_aya.rs`](patches/worker/ebpf/src/ndp_aya.rs) |
-| **Reference `worker/network` Attach Patch** | [`patches/virtax-worker-network-ipv6.patch`](patches/virtax-worker-network-ipv6.patch) |
+| **Upstream eBPF Classifier Patch (`v0.1.26`)** | [`patches/virtax-worker-ebpf-ipv6.patch`](patches/virtax-worker-ebpf-ipv6.patch) + [`patches/worker/ebpf/src/ndp_aya.rs`](patches/worker/ebpf/src/ndp_aya.rs) |
+| **Deployed `worker/network` Attach Patch (`v0.1.26`)** | [`patches/virtax-worker-network-ipv6.patch`](patches/virtax-worker-network-ipv6.patch) |
 | **Full Upstream Integration Map** | [`patches/PATCHES.md`](patches/PATCHES.md) |
 | **Technical Spec** | [`docs/SPEC.md`](docs/SPEC.md) |
 | **Python RFC 4861/4443 Wire Verifier** | [`tests/interop/verify_ndp_frames.py`](tests/interop/verify_ndp_frames.py) |
@@ -195,10 +196,11 @@ All results below come directly from local execution:
   - `selftest` → `PASS: vx-ipv6 selftest verified (cluster=fd7e:e758:bbfc::/48, mtu=1450)`.
 - **TypeScript parity suite (`web/src/lib/ipv6.test.ts`):** `7 passed; 0 failed` (loads [`tests/vectors/rfc_vectors.json`](tests/vectors/rfc_vectors.json) directly and checks byte-for-byte parity with Rust core).
 - **Independent Python wire verifier ([`tests/interop/verify_ndp_frames.py`](tests/interop/verify_ndp_frames.py)):** independently decodes CLI `ndp` output (`NA 32B`, `RA 88B`, `A=1, L=0`, Option 5 MTU `1450`, Option 25 RDNSS `fe80::1`, RFC 4443 checksums = `0x0000`).
-- **Measured `BPF_PROG_TEST_RUN` kernel security matrix (`v0.1.25`, `6.18.0-boxd6`):** **28/28** real adversarial assertions executed straight inside the Linux kernel (`78–79 ns/pkt` IPv4/ARP pass-through, `97–322 ns/pkt` security drops, `2,180 ns` inline `RS → 88B RA`, `2,090 ns` `NS → 32B NA`, `670–790 ns` bounded-TLV TCP SYN MSS `1440 → 1390` clamp incl. odd-aligned 1-`NOP` offset with csum `0x0000`) — [`docs/BPF_TEST_RUN_PROOF.md`](docs/BPF_TEST_RUN_PROOF.md).
-- **Live hardened tap proof (`mch_444c86b89f2b672d8636`, `virtax-xe76669d`):** **7 µs** inline `RS → 88B RA`, **133,200 B bulk HTTP/IPv6** exact SHA-256 match (`options [mss 1390]` natively from guest MTU `1450`), live kernel drops on `fe80::1:22`, `::1:8095`, and node-guard `fd00:99::1:443` (`VX_REASONS` verified), plus **live point-fork proof** confirming Virtax re-keys MAC/IPv4 (`02:00:0a:40:00:02 → 03`) so EUI-64 IPv6 stays collision-free (**0 leftover resources**) — [`docs/LIVE_HARDENED_PROOF.md`](docs/LIVE_HARDENED_PROOF.md).
-- **Live Linux kernel BPF verifier & initial tap proof (`6.18.0-boxd6`, `aya 0.16`, `bpf-linker 0.13.0`):** patched `virtax-worker-ebpf` compiled cleanly with zero warnings (`1.31s` on `91f574d`; `12.81s` cold / `1.66s` incremental on **`v0.1.25` `b04059eb6`**) and **BOTH** `at_the_machine` and `at_the_ipv6_machine` were **ACCEPTED by the live kernel BPF verifier** — [`docs/LIVE_EBPF_PROOF.md`](docs/LIVE_EBPF_PROOF.md) & [`docs/BPF_TEST_RUN_PROOF.md`](docs/BPF_TEST_RUN_PROOF.md).
-- **Live Virtax 0.1.23 cluster (`virtax-ipv6` on boxd `fra`, kernel `6.18.0-boxd6`, ABI 2):** real busybox microVM `mch_2c79fc0c70916c4d0308` (and automated `verify_live_virtax.sh` rerun `mch_8ab1ffca707431fb48c7`) booted and proved `eth0 mtu 1450` and **`inet6 fe80::aff:fe40:2/64 scope link tentative`** before our eBPF attach — captured verbatim in [`docs/LIVE_PROOF.md`](docs/LIVE_PROOF.md).
+- **Live swapped `virtax-worker` + `virtax-control` `v0.1.26` (`8879778c328afbbf`, `RULES 5-14`) — zero custom loader, zero `arp on`:** `ctl-0` (`36 MB`) and `worker-0` (`67 MB`) both run `v0.1.26` (`.stock` backups + auto-rollback); Virtax holds cluster rules at `12` waiting on stock `0.1.23` `ingress-0`. Hardened 7-step [`tests/live/verify_prod_worker_e2e.sh`](tests/live/verify_prod_worker_e2e.sh) passed (**`PROD_WORKER_E2E_ALL_CHECKS_PASSED`**, `E2E_RC=0`, `PIN_COUNT=2`, `clear-node 0` cleanup): stock `vx machine create` booted into `fd1f:b15d:3ec4:4000:0:aff:fe40:2/64 scope global dynamic` + `default via fe80::1`, direct `bpf(2)` CLI [`scripts/vx-ipv6-ctl.py`](scripts/vx-ipv6-ctl.py) tracked `TOTAL_IPV6=73, REPLY_RA=8, PASS_DAD_NS=16, PASS_MLDV2=49`, `systemctl restart virtax-worker.service` preserved `taps-v6/` & IPv6, point-fork re-keyed MAC/IPv4 (`02→03`), and 3 churn VMs left zero leaked pins — [`docs/PROD_WORKER_PROOF.md`](docs/PROD_WORKER_PROOF.md).
+- **`v0.1.26` `BPF_PROG_TEST_RUN` (`41/41 PASS`):** `28/28` `at_the_ipv6_machine` (`72 ns` IPv4/ARP bypass, `87–284 ns` drops, `1,760 ns` `RS → 88B RA`, `1,990 ns` `NS → 32B NA`, odd/even MSS `1440 → 1390`, `csum 0x0000`) + `13/13` `at_the_srv6_fabric` (`PerCpuArray`, `49 ns` bypass, `104 ns` SRH accept, **`way0=31 / way1=33`**, `75 ns` `last_entry=255` overflow guard, `way0_delta=0 way1_delta=20` failover).
+- **`v0.1.26` `virtax-fabric` (`208 passed; 0 failed; 4 ignored`) + `wire::Reach.prefix_sid` + external FRR `8.4.4` `bgpd`:** `patches/virtax-fabric-srv6.patch` (`27,541 B`) forwards `prefix_sid` into `wire::Reach` (2-speaker TCP FSM asserts `r.prefix_sid == Some(sid)`). Peered live against real external **FRRouting `bgpd 8.4.4`** over `[::1]:1790` (`FRR3_DONE=0`, `5.50s`, EVPN Type 5 `attrlen 128` installed `valid, external, best #1`, clean withdraw & `Cease`).
+- **Cross-VM Geneve IPv6 directly on Virtax's real UDP/`6082` (`MTU 1450`, two `fra` VMs):** `virtax-ipv6` (`10.50.219.155`) ↔ temporary `virtax-ipv6-w2` (`10.49.24.240`, destroyed afterward): `ping6` `0%` loss (`avg 9.181 ms`), exact MTU `1450` boundary (`1402 B` pass / `1403 B` fail locally), **`133,210 B` `curl -6` SHA-256 match**, outer UDP/`6082` pcap, and **verbatim inner IPv6 TCP SYN/SYN-ACK `options [mss 1390]`** — [`docs/PROD_WORKER_PROOF.md`](docs/PROD_WORKER_PROOF.md).
+- **Prior `v0.1.25` / `0.1.23` baseline receipts preserved:** [`docs/BPF_TEST_RUN_PROOF.md`](docs/BPF_TEST_RUN_PROOF.md), [`docs/LIVE_HARDENED_PROOF.md`](docs/LIVE_HARDENED_PROOF.md), [`docs/LIVE_EBPF_PROOF.md`](docs/LIVE_EBPF_PROOF.md), [`docs/LIVE_PROOF.md`](docs/LIVE_PROOF.md), and [`docs/SRV6_FABRIC_PROOF.md`](docs/SRV6_FABRIC_PROOF.md).
 - **Browser E2E:** verified live in Chrome across `/`, `/workspace` (all 6 sidebar tabs), `/pitch` (all 8 slides), and `/api/health`.
 
 ## SRv6 multi-path fabric & EVPN BGP (`vx-srv6-fabric`)
@@ -208,8 +210,8 @@ Built directly from **`laurci`'s** live feedback on 28 Dec 2026 (*"check out srv
 - **Design recommendation — `End.DT46` default + `End.DT6`/`End.DX4` fallback:** `crates/vx-srv6-fabric/src/sid.rs` allocates deterministic 128-bit SIDs (48b cluster block / 16b worker / 8b behavior / 24b VNI / 32b arg) with verified IANA codes (`End.X=5`, `End.DT6=18`, `End.DT4=19`, `End.DT46=20`). On `6.18.0-boxd6`, `CONFIG_NET_VRF` is absent (`ip link add ... type vrf` fails), so our live dual-stack lab ran **`End.DT6 table 254`** + **`End.DX4 nh4`**.
 - **Exact MTU/MSS match:** RFC 8754 2-SID SRH over a `1500 B` underlay gives `1500 − 40 − 8 − 32 = 1420 B` inner MTU → **`1360 B` IPv6 TCP MSS**, matching Virtax's existing `1360` public-port ingress default.
 - **1. Live active-active 2-spine ECMP + dual-stack ([`docs/SRV6_FABRIC_PROOF.md`](docs/SRV6_FABRIC_PROOF.md)):** 6 isolated netns (`V6_ECMP_MODE=native_nexthop_via_multipath`, `V4_ECMP_MODE=native_lwt_multipath`, spine tag `0x01` matching `action End`) verified **`40/40` IPv6** (`spine-a`: `273 pkts` / `spine-b`: `250 pkts`), **`40/40` IPv4-in-SRv6** (`247` / `273`), `RT6 (len=4, type=4, segleft=1 → 0)`, `options [mss 1360]`, live failover (`spine-a` delta `0`, `spine-b` `+30 pkts`, `0%` loss, `133,210 B` SHA-256 match on both families), and `NONE` leftover netns.
-- **2. Real `boxd-sh/virtax` `v0.1.25` `fabric/` EVPN BGP patch ([`patches/virtax-fabric-srv6.patch`](patches/virtax-fabric-srv6.patch)):** adds RFC 9252 `PREFIX_SID = 40` (`0xC0`/`0xD0`, skipping unknown TLVs, RFC 7606 withdraw) + `wire::announce_srv6()` → **`202 passed; 0 failed; 2 ignored`** incl. real loopback TCP `UPDATE` transport.
-- **3. Wired `at_the_srv6_fabric` eBPF classifier ([`tests/bpf_srv6_test_run/`](tests/bpf_srv6_test_run/)):** compiles in **`1.68s` (0 warnings)** on `v0.1.25` `bpfel-unknown-none` and passes **`13/13` Linux `BPF_PROG_TEST_RUN`** (`41 ns` IPv4 bypass, `77 ns` SRH accept, **`way0=31 / way1=33`** across 64 RFC 8200 flow labels, `71–73 ns` drops incl. `last_entry=255` overflow guard, `20/20` in-kernel failover to `way=1`).
+- **2. Real `boxd-sh/virtax` `v0.1.26` `fabric/` EVPN BGP patch ([`patches/virtax-fabric-srv6.patch`](patches/virtax-fabric-srv6.patch), `27,541 B`):** adds RFC 9252 `PREFIX_SID = 40` (`0xC0`/`0xD0`, skipping unknown TLVs, RFC 7606 withdraw), `wire::announce_srv6()`, and forwards `prefix_sid` into `wire::Reach` → **`208 passed; 0 failed; 4 ignored`** + live 2-speaker TCP FSM + **external FRR `bgpd 8.4.4` EVPN peering** (`docs/PROD_WORKER_PROOF.md`; `v0.1.25` baseline was `202 passed; 0 failed; 2 ignored` in `docs/SRV6_FABRIC_PROOF.md`).
+- **3. Wired `at_the_srv6_fabric` eBPF classifier ([`tests/bpf_srv6_test_run/`](tests/bpf_srv6_test_run/)):** compiles cleanly (0 warnings) on `v0.1.26` `bpfel-unknown-none` with `PerCpuArray<u64>` `VX_SRV6_STATS` and passes **`13/13` Linux `BPF_PROG_TEST_RUN`** (`49 ns` IPv4 bypass, `104 ns` SRH accept, **`way0=31 / way1=33`** across 64 RFC 8200 flow labels, `75 ns` `last_entry=255` overflow guard, `way0_delta=0 way1_delta=20` in-kernel failover; `v0.1.25` `Array` baseline `41–77 ns` in `docs/SRV6_FABRIC_PROOF.md`).
 
 ## Measured kernel security matrix (`BPF_PROG_TEST_RUN`)
 
@@ -235,7 +237,7 @@ Full verbatim output: [`docs/BPF_TEST_RUN_PROOF.md`](docs/BPF_TEST_RUN_PROOF.md)
 
 | Upstream Detail (`docs.virtax.dev` / `origin/main`) | How `vx-ipv6` Matches / Notes It |
 | --- | --- |
-| `worker/network/tests/programs.rs:811` (`v0.1.25`) | Still asserts `fn ipv6_is_dropped()` — guest microVM IPv6 remains open |
+| `worker/network/tests/programs.rs:812` (`v0.1.26`) | Still asserts `fn ipv6_is_dropped()` — guest microVM IPv6 remains open |
 | `origin/main` `#74` (`f65259230`) | Upstream keeps host-generated IPv6 off taps; our `at_the_ipv6_machine` handles RS/NS inline in eBPF (no host RA daemon) |
 | `origin/main` `#2776` & `#2282` | Upstream added ingress IPv6 ranges & UDP IPv6 DNS upstream calls — complementary to guest IPv6 dataplane |
 | `docs.virtax.dev/internals/ingress.md` | Public-port TCP SYN MSS defaults to **`1360`** (external `Packet Too Big` stops at public IP); internal Geneve MTU `1450` gives **`1390`** (`1450 - 40 - 20`) |
@@ -245,18 +247,17 @@ Full verbatim output: [`docs/BPF_TEST_RUN_PROOF.md`](docs/BPF_TEST_RUN_PROOF.md)
 
 ## Honesty: limitations
 
-- **Live Virtax 0.1.23 cluster proof captured** on our boxd VM (`docs/LIVE_PROOF.md`: `ctl-0` + `worker-0`, `virtax_host.ko` ABI 2, real microVMs `mch_2c79fc0c70916c4d0308` and `mch_8ab1ffca707431fb48c7` showing `eth0 mtu 1450` and `inet6 fe80::aff:fe40:2/64 scope link tentative`).
-- **Live end-to-end scope note:** our `at_the_ipv6_machine` classifier attached live via an `aya 0.16` loader reusing `/sys/fs/bpf/virtax-net` pinned maps on real Virtax `0.1.23` taps (`virtax-xe604e43` and `virtax-xe76669d`), leaving the stock `/usr/local/bin/virtax-worker` binary untouched. The host tap had `arp on` + static IPv6 addresses/neighbor entries configured to answer L3 `ping6` and HTTP/IPv6 requests.
-- **Not yet done in this repo:** replacing `/usr/local/bin/virtax-worker` using [`patches/virtax-worker-network-ipv6.patch`](patches/virtax-worker-network-ipv6.patch), testing multi-node `curl -6` across Geneve UDP/6082 (our boxd cluster is single-node), and peering [`patches/virtax-fabric-srv6.patch`](patches/virtax-fabric-srv6.patch) against an external ToR switch (it is verified by `202/202` `virtax-fabric` unit tests + loopback TCP `UPDATE` transport; live SRv6 active-active ECMP ran across 6 Linux netns using `End.DT6` + `End.DX4` since `6.18.0-boxd6` lacks `CONFIG_NET_VRF`).
+- **Both `ctl-0` (`virtax-control`) and `worker-0` (`virtax-worker`)** run patched `v0.1.26` (`8879778c328afbbf`, `RULES 5-14`) on `virtax-ipv6`. Virtax safely holds cluster rules at `12` waiting on `ingress-0` (still stock `0.1.23` `517bf4dd52412aa4`).
+- **Remaining honest boundaries:** `sudo modprobe vrf` returned `Module vrf not found in directory /lib/modules/6.18.0-boxd6`, so live `End.DT46` cannot run without rebuilding boxd's host kernel (our 6-netns lab ran `End.DT6` + `End.DX4`). External BGP peering ran against **FRR `bgpd 8.4.4`** over `[::1]:1790` (FRR `8.4.4` required IPv6 transport for RFC 8950 `cap 5`, accepted `attrlen 128` as `valid, external, best #1`, and does not display optional Attr `40` in `show bgp l2vpn evpn route` CLI — not tested on physical ToR silicon). On the `v0.1.26` point-fork check, `M2` showed `NO-CARRIER` immediately after resume, confirming MAC/IPv4 re-key (`02→03`) without awaiting a post-restore SLAAC re-trigger.
 - `virtax-install` on `6.18.0-boxd6` initially reported a netns probe error on `ingress-0` (`setting the network namespace "vx-ingress" failed: Invalid argument`), though `virtax-ingress` was active on `10.255.255.250:7402` and re-running upstream's exact probe (`sudo -n ss -N vx-ingress -ltnp`) later returned exit `0` — so no upstream bug issue was filed.
-- The `/workspace` UI runs the deterministic local TypeScript mirror of `vx-ipv6-core` (same byte-for-byte output as Rust). `/api/health` honestly reports `mode: "live-configured"` when `VIRTAX_API` and `VIRTAX_API_KEY` are set, else `"local-engine"`.
+- The optional `/workspace` web app runs the deterministic local TypeScript mirror of `vx-ipv6-core` (same byte-for-byte output as Rust). `/api/health` honestly reports `mode: "live-configured"` when `VIRTAX_API` and `VIRTAX_API_KEY` are set, else `"local-engine"`.
 - The protobuf file (`patches/proto/ipv6_extension.proto`) is an additive contract and not yet wired into `virtax-control` Raft consensus.
 
 ## Upstream Virtax integration map
 
 See [`patches/PATCHES.md`](patches/PATCHES.md) for full details:
 
-| Upstream File (`boxd-sh/virtax` `v0.1.25`) | `vx-ipv6` Module |
+| Upstream File (`boxd-sh/virtax` `v0.1.26`) | `vx-ipv6` Module |
 | --- | --- |
 | `worker/ebpf/src/arp.rs` | `patches/worker/ebpf/src/ndp.rs` |
 | `worker/ebpf/src/dhcp.rs` | `crates/vx-ipv6-core/src/ndp.rs` |
@@ -290,7 +291,7 @@ Never commit `.env` or `web/.env.local`.
 ```text
 ├── Cargo.toml
 ├── LICENSE
-├── LICENSING.md            # SPDX split matching boxd-sh/virtax REUSE.toml (v0.1.25)
+├── LICENSING.md            # SPDX split matching boxd-sh/virtax REUSE.toml (v0.1.26)
 ├── .env.example
 ├── assets/
 │   └── screenshots/        # Verified landing & workspace screenshots (no /pitch slides)
@@ -299,9 +300,9 @@ Never commit `.env` or `web/.env.local`.
 │   ├── vx-ipv6-cli/        # `vx-ipv6` CLI (plan, ndp, trace, selftest)
 │   └── vx-srv6-fabric/     # RFC 8986 SIDs, RFC 8754 SRH, RFC 9252 BGP Attr 40, MOST_WAYS=8 + 4 tests
 ├── patches/
-│   ├── virtax-worker-ebpf-ipv6.patch     # Real diff vs boxd-sh/virtax 91f574d
-│   ├── virtax-worker-network-ipv6.patch  # Reference worker/network attach diff
-│   ├── virtax-fabric-srv6.patch          # Real v0.1.25 fabric/ RFC 9252 Attr 40 diff (202/202)
+│   ├── virtax-worker-ebpf-ipv6.patch     # Real diff vs boxd-sh/virtax v0.1.26 (e16fa1628)
+│   ├── virtax-worker-network-ipv6.patch  # Deployed v0.1.26 worker/network attach diff
+│   ├── virtax-fabric-srv6.patch          # Real v0.1.26 fabric/ RFC 9252 Attr 40 diff (208 + FRR 8.4.4)
 │   ├── worker/ebpf/src/    # ndp.rs, ndp_aya.rs, ipv6_egress.rs, srv6_fabric.rs
 │   ├── control/            # network_v6.rs (standalone compiled)
 │   ├── proto/              # ipv6_extension.proto
@@ -309,6 +310,7 @@ Never commit `.env` or `web/.env.local`.
 ├── docs/
 │   ├── SPEC.md
 │   ├── BPF_TEST_RUN_PROOF.md
+│   ├── PROD_WORKER_PROOF.md
 │   ├── LIVE_PROOF.md
 │   ├── LIVE_EBPF_PROOF.md
 │   ├── LIVE_HARDENED_PROOF.md
@@ -328,8 +330,11 @@ Never commit `.env` or `web/.env.local`.
 │   ├── interop/verify_ndp_frames.py
 │   └── live/
 │       ├── verify_live_virtax.sh
+│       ├── verify_prod_worker_e2e.sh
 │       └── verify_srv6_multipath.sh
 ├── scripts/
+│   ├── install-worker-ipv6.sh
+│   ├── vx-ipv6-ctl.py
 │   ├── verify-all.ps1
 │   └── setup-boxd-virtax.sh
 ├── .github/workflows/
@@ -344,7 +349,7 @@ Never commit `.env` or `web/.env.local`.
 
 ## License
 
-Dual-context licensing aligned with `boxd-sh/virtax` `v0.1.25` `REUSE.toml` — see [`LICENSING.md`](LICENSING.md):
+Dual-context licensing aligned with `boxd-sh/virtax` `v0.1.26` `REUSE.toml` — see [`LICENSING.md`](LICENSING.md):
 
 - Original standalone code (`crates/`, `web/`, `tests/`, `scripts/`, `docs/`, `patches/proto/ipv6_extension.proto`): **`Apache-2.0`** ([`LICENSE`](LICENSE)).
 - Upstream-targeted eBPF patches (`patches/worker/ebpf/**`, `patches/virtax-worker-ebpf-ipv6.patch`, incl. `srv6_fabric.rs`): **`GPL-2.0-only`**.

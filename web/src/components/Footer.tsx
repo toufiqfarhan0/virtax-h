@@ -14,7 +14,13 @@ export function Footer() {
           </span>
         </div>
 
-        <div className="flex items-center gap-6">
+        <div className="flex flex-wrap items-center gap-6">
+          <Link href="/architecture" className="transition-colors duration-150 hover:text-[#1E2024]">
+            Architecture
+          </Link>
+          <Link href="/proofs" className="transition-colors duration-150 hover:text-[#1E2024]">
+            Proofs
+          </Link>
           <Link href="/workspace" className="transition-colors duration-150 hover:text-[#1E2024]">
             Workspace
           </Link>

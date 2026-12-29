@@ -6,7 +6,7 @@
 //! Run on Linux with sudo/CAP_BPF:
 //!   sudo cargo run --release -- /path/to/virtax-worker-ebpf
 
-use aya::maps::Array;
+use aya::maps::{Array, PerCpuArray};
 use aya::programs::tc::SchedClassifier;
 use aya::programs::{TestRun, TestRunOptions};
 use aya::{Ebpf, EbpfLoader, Pod};
@@ -21,7 +21,6 @@ const STAT_ACCEPT: u32 = 9;
 const STAT_DROP_BAD_SRH: u32 = 10;
 const STAT_DROP_NO_WAY: u32 = 11;
 const STAT_DROP_SHORT: u32 = 12;
-const STAT_LAST_WAY: u32 = 13;
 
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
@@ -114,8 +113,10 @@ fn run_one(ebpf: &Ebpf, frame: &[u8], repeat: u32) -> (u32, u128) {
 }
 
 fn read_stat(ebpf: &Ebpf, slot: u32) -> u64 {
-    let stats: Array<_, u64> = Array::try_from(ebpf.map("VX_SRV6_STATS").unwrap()).unwrap();
-    stats.get(&slot, 0).expect("read VX_SRV6_STATS")
+    let stats: PerCpuArray<_, u64> =
+        PerCpuArray::try_from(ebpf.map("VX_SRV6_STATS").unwrap()).unwrap();
+    let values = stats.get(&slot, 0).expect("read VX_SRV6_STATS");
+    values.iter().sum()
 }
 
 fn set_ways(ebpf: &mut Ebpf, table: Ways6) {
@@ -184,16 +185,18 @@ fn main() {
     let (rc, ns) = run_one(&ebpf, &valid_srh, 1000);
     check("valid_2sid_srh_accept", rc == TC_ACT_OK, format!("rc={rc} {ns} ns/pkt"), &mut passed);
 
-    // 4. Flow-sticky ECMP: repeat same flow label 10x -> picks exact same way every time
-    let first_way = read_stat(&ebpf, STAT_LAST_WAY);
-    let mut sticky_ok = true;
+    // 4. Flow-sticky ECMP: repeat same flow label 10x -> all 10 land on the exact same way
+    let s0_before = read_stat(&ebpf, 0);
+    let s1_before = read_stat(&ebpf, 1);
     for _ in 0..10 {
         let (rc, _) = run_one(&ebpf, &valid_srh, 1);
-        if rc != TC_ACT_OK || read_stat(&ebpf, STAT_LAST_WAY) != first_way {
-            sticky_ok = false;
-        }
+        assert_eq!(rc, TC_ACT_OK);
     }
-    check("ecmp_flow_sticky_same_label", sticky_ok, format!("way={first_way} (10/10)"), &mut passed);
+    let s0_delta = read_stat(&ebpf, 0) - s0_before;
+    let s1_delta = read_stat(&ebpf, 1) - s1_before;
+    let sticky_ok = (s0_delta == 10 && s1_delta == 0) || (s0_delta == 0 && s1_delta == 10);
+    let chosen_way = if s1_delta == 10 { 1 } else { 0 };
+    check("ecmp_flow_sticky_same_label", sticky_ok, format!("way={chosen_way} (s0={s0_delta}, s1={s1_delta})"), &mut passed);
 
     // 5. Active-active ECMP distribution across BOTH spine-a (0) and spine-b (1)
     let w0_before = read_stat(&ebpf, 0);
@@ -245,15 +248,21 @@ fn main() {
     // 12. In-kernel failover: mark spine-a (way 0) inactive -> 20/20 flows route to way 1!
     table.ways[0].active = 0;
     set_ways(&mut ebpf, table);
-    let mut fo_ok = true;
+    let fo_w0_before = read_stat(&ebpf, 0);
+    let fo_w1_before = read_stat(&ebpf, 1);
     for label in 100u32..120 {
         let f = eth_ipv6_srh_frame(label, 4, 4, 1, 1, 2);
         let (rc, _) = run_one(&ebpf, &f, 1);
-        if rc != TC_ACT_OK || read_stat(&ebpf, STAT_LAST_WAY) != 1 {
-            fo_ok = false;
-        }
+        assert_eq!(rc, TC_ACT_OK);
     }
-    check("in_kernel_failover_to_spine_b", fo_ok, "20/20 flows -> way=1".to_string(), &mut passed);
+    let fo_w0_delta = read_stat(&ebpf, 0) - fo_w0_before;
+    let fo_w1_delta = read_stat(&ebpf, 1) - fo_w1_before;
+    check(
+        "in_kernel_failover_to_spine_b",
+        fo_w0_delta == 0 && fo_w1_delta == 20,
+        format!("way0_delta={fo_w0_delta} way1_delta={fo_w1_delta}"),
+        &mut passed,
+    );
 
     // 13. All ways inactive -> TC_ACT_SHOT (fail closed)
     table.ways[1].active = 0;

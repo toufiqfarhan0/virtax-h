@@ -133,19 +133,20 @@ mod bpf_prog {
     use aya_ebpf::bindings::{__sk_buff, TC_ACT_OK, TC_ACT_SHOT, TC_ACT_UNSPEC};
     use aya_ebpf::helpers::bpf_get_hash_recalc;
     use aya_ebpf::macros::map;
-    use aya_ebpf::maps::Array;
+    use aya_ebpf::maps::{Array, PerCpuArray};
     use aya_ebpf::programs::TcContext;
 
     #[map(name = "VX_SRV6_WAYS")]
     static VX_SRV6_WAYS: Array<Ways6> = Array::with_max_entries(1, 0);
 
+    // Per-CPU counters so multi-core workers never race on `wrapping_add`.
     #[map(name = "VX_SRV6_STATS")]
-    static VX_SRV6_STATS: Array<u64> = Array::with_max_entries(16, 0);
+    static VX_SRV6_STATS: PerCpuArray<u64> = PerCpuArray::with_max_entries(16, 0);
 
     #[inline(always)]
     fn bump(slot: u32) {
         if let Some(counter) = VX_SRV6_STATS.get_ptr_mut(slot) {
-            // SAFETY: single-value Array slot valid for program duration.
+            // SAFETY: PerCpuArray slot is private to the executing CPU.
             unsafe { *counter = (*counter).wrapping_add(1) };
         }
     }
@@ -153,7 +154,7 @@ mod bpf_prog {
     #[inline(always)]
     fn set_stat(slot: u32, val: u64) {
         if let Some(counter) = VX_SRV6_STATS.get_ptr_mut(slot) {
-            // SAFETY: single-value Array slot valid for program duration.
+            // SAFETY: PerCpuArray slot is private to the executing CPU.
             unsafe { *counter = val };
         }
     }

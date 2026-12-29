@@ -59,7 +59,7 @@ cd tests/bpf_test_run
 sudo cargo run --release -- /path/to/virtax-worker-ebpf
 ```
 
-Covers IPv4/ARP pass-through (`78–79 ns/pkt`), MAC & IPv6 anti-spoofing, rogue-RA/Redirect/`R=1` NA drops, fragment extension-header drop, RFC 3810 Hop-by-Hop Router Alert MLDv2 pass (`hop_limit = 1`), `::` DAD NS unicast-node drop, guest external NS egress drop, gateway `:53` pass / `:22` drop, `VX_NODES6` node-guard, `EGRESS_UNSET` / `EGRESS_NONE` / `Rules` deny `::/0`, bounded-TLV TCP SYN MSS `1440 → 1390` clamping (even, 2-`NOP`, and odd 1-`NOP` offsets), and exact NA/RA/TCP `0x0000` checksum checks. Verbatim output: [`../docs/BPF_TEST_RUN_PROOF.md`](../docs/BPF_TEST_RUN_PROOF.md).
+Covers IPv4/ARP pass-through (`72 ns/pkt` on `v0.1.26`; `78–79 ns/pkt` `v0.1.25` baseline), MAC & IPv6 anti-spoofing, rogue-RA/Redirect/`R=1` NA drops, fragment extension-header drop, RFC 3810 Hop-by-Hop Router Alert MLDv2 pass (`hop_limit = 1`), `::` DAD NS unicast-node drop, guest external NS egress drop, gateway `:53` pass / `:22` drop, `VX_NODES6` node-guard, `EGRESS_UNSET` / `EGRESS_NONE` / `Rules` deny `::/0`, bounded-TLV TCP SYN MSS `1440 → 1390` clamping (even, 2-`NOP`, and odd 1-`NOP` offsets), and exact NA/RA/TCP `0x0000` checksum checks. Verbatim output: [`../docs/BPF_TEST_RUN_PROOF.md`](../docs/BPF_TEST_RUN_PROOF.md) (`v0.1.25`) and [`../docs/PROD_WORKER_PROOF.md`](../docs/PROD_WORKER_PROOF.md) (`v0.1.26`).
 
 ## 4. Live Active-Active 2-Spine SRv6 ECMP & Dual-Stack Lab (`tests/live/verify_srv6_multipath.sh`)
 
@@ -78,9 +78,24 @@ cd tests/bpf_srv6_test_run
 sudo cargo run --release -- /path/to/virtax-worker-ebpf
 ```
 
-Runs **13 raw Ethernet assertions** straight inside `at_the_srv6_fabric` (`41–77 ns/pkt`, `way0=31 / way1=33` across 64 RFC 8200 flow labels, `last_entry=255` overflow guard, `20/20` in-kernel failover, fail-closed all-ways-inactive). Verbatim output: [`../docs/SRV6_FABRIC_PROOF.md`](../docs/SRV6_FABRIC_PROOF.md).
+Runs **13 raw Ethernet assertions** straight inside `at_the_srv6_fabric` (`PerCpuArray<u64>`, `49–104 ns/pkt` on `v0.1.26`, `way0=31 / way1=33` across 64 RFC 8200 flow labels, `last_entry=255` overflow guard, `way0_delta=0 way1_delta=20` in-kernel failover, fail-closed all-ways-inactive). Verbatim `v0.1.26` output: [`../docs/PROD_WORKER_PROOF.md`](../docs/PROD_WORKER_PROOF.md) (`v0.1.25` `Array` baseline `41–77 ns/pkt`: [`../docs/SRV6_FABRIC_PROOF.md`](../docs/SRV6_FABRIC_PROOF.md)).
 
-## 6. UI Routes to Check Locally
+## 6. Swapped `virtax-worker` (`v0.1.26`) Production E2E (`tests/live/verify_prod_worker_e2e.sh`)
+
+```bash
+# Install patched binary with .stock backup & auto-rollback
+sudo bash scripts/install-worker-ipv6.sh /path/to/patched/virtax-worker
+
+# Inspect / update pinned maps via direct Linux bpf(2) (no bpftool required)
+sudo python3 scripts/vx-ipv6-ctl.py status
+
+# Run full 7-step native vx CLI E2E (zero custom aya loader, zero arp on)
+VIRTAX_API=... VIRTAX_API_KEY=... bash tests/live/verify_prod_worker_e2e.sh
+```
+
+Verbatim output (plus live 2-speaker TCP BGP FSM test and cross-VM Geneve proof): [`../docs/PROD_WORKER_PROOF.md`](../docs/PROD_WORKER_PROOF.md).
+
+## 7. Optional Web Companion Routes
 
 Start with `cd web && npm run start`:
 - `http://localhost:3000/` — Editorial landing page

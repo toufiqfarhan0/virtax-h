@@ -19,3 +19,4 @@ Thumbs.db
 *.log
 *.tsbuildinfo
 .100x/
+__pycache__/

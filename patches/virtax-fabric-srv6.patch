@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception
-# Matches upstream boxd-sh/virtax v0.1.25 (b04059eb6) REUSE.toml for fabric/**.
+# Rebased onto boxd-sh/virtax v0.1.26 (e16fa1628) REUSE.toml for fabric/**.
 diff --git a/fabric/src/codec.rs b/fabric/src/codec.rs
 index 8d4e7c657..124e79218 100644
 --- a/fabric/src/codec.rs
@@ -362,8 +362,20 @@ index ddfebfb89..dc89d0732 100644
 +        other => panic!("truncated Attr 40 must treat-as-withdraw, got {other:?}"),
 +    }
 +}
+diff --git a/fabric/src/rib_tests.rs b/fabric/src/rib_tests.rs
+index 3ef4e8ff8..53f0d5cac 100644
+--- a/fabric/src/rib_tests.rs
++++ b/fabric/src/rib_tests.rs
+@@ -39,6 +39,7 @@ fn prefix(block: &str, endpoint: [u8; 4], targets: &[&str]) -> Change {
+                 .iter()
+                 .map(|target| target.parse().expect("a target"))
+                 .collect(),
++            prefix_sid: None,
+         }),
+     }
+ }
 diff --git a/fabric/src/session_tests.rs b/fabric/src/session_tests.rs
-index 35d05177f..7f5793810 100644
+index 35d05177f..ff71fd680 100644
 --- a/fabric/src/session_tests.rs
 +++ b/fabric/src/session_tests.rs
 @@ -950,6 +950,7 @@ async fn an_open_with_our_own_identifier_is_refused() {
@@ -374,8 +386,224 @@ index 35d05177f..7f5793810 100644
          withdrawn: Vec::new(),
          origin: None,
          path: None,
+@@ -1050,3 +1051,195 @@ async fn mutated_messages_after_the_open_never_panic_the_session() {
+         events_of(&[&opening, first, second]).await;
+     }
+ }
++
++#[tokio::test]
++async fn srv6_two_speaker_tcp_session_open_evpn_withdraw() {
++    use tokio::net::{TcpListener, TcpStream};
++    use crate::codec::{Srv6PrefixSid, Srv6SidStructure};
++    use crate::wire::{Mark, Prefix, RouteTarget, Targets, Vni, announce_srv6, withdraw};
++    use std::collections::BTreeSet;
++
++    let listener = TcpListener::bind("127.0.0.1:0").await.expect("bind loopback");
++    let addr = listener.local_addr().expect("local addr");
++
++    let accept_task = tokio::spawn(async move {
++        let (stream, _) = listener.accept().await.expect("accept speaker B");
++        stream
++    });
++    let stream_b = TcpStream::connect(addr).await.expect("connect speaker A");
++    let stream_a = accept_task.await.expect("join accept");
++
++    let set_a = Settings {
++        as_number: number(65012),
++        router_id: Ipv4Addr::new(10, 255, 0, 12),
++        hold: hold(9),
++        restart: Restart::Fresh,
++        most_routes: 64,
++    };
++    let set_b = Settings {
++        as_number: number(65201),
++        router_id: Ipv4Addr::new(10, 255, 0, 201),
++        hold: hold(9),
++        restart: Restart::Fresh,
++        most_routes: 64,
++    };
++
++    let (cmd_a, cmd_a_in) = mpsc::unbounded_channel();
++    let (ev_a_out, mut ev_a) = mpsc::channel(32);
++    let task_a = tokio::spawn(drive(stream_a, Session::new(set_a), cmd_a_in, ev_a_out));
++
++    let (cmd_b, cmd_b_in) = mpsc::unbounded_channel();
++    let (ev_b_out, mut ev_b) = mpsc::channel(32);
++    let task_b = tokio::spawn(drive(stream_b, Session::new(set_b), cmd_b_in, ev_b_out));
++
++    let (mut up_a, mut up_b) = (false, false);
++    timeout(Duration::from_secs(5), async {
++        while !(up_a && up_b) {
++            tokio::select! {
++                Some(ev) = ev_a.recv() => {
++                    if let Event::Up(agreed) = ev {
++                        assert_eq!(agreed.peer_as, number(65201));
++                        up_a = true;
++                    }
++                }
++                Some(ev) = ev_b.recv() => {
++                    if let Event::Up(agreed) = ev {
++                        assert_eq!(agreed.peer_as, number(65012));
++                        up_b = true;
++                    }
++                }
++            }
++        }
++    }).await.expect("timeout waiting for TCP BGP Established");
++    assert!(up_a && up_b, "both speakers must reach Established over TCP");
++
++    let own_b = leaf_own(201);
++    let mut rt_set = BTreeSet::new();
++    let rt: RouteTarget = "65201:100".parse().expect("valid route target");
++    rt_set.insert(rt);
++    let prefix = Prefix {
++        mark: Mark::new(1),
++        vni: Vni::new(100).unwrap(),
++        block: "10.64.0.0/24".parse().unwrap(),
++        targets: Targets::new(rt_set).unwrap(),
++    };
++    let sid = Srv6PrefixSid {
++        sid: [0xfd, 0x1f, 0xb1, 0x5d, 0x3e, 0xc4, 0, 2, 0x14, 0, 0, 0x64, 0, 0, 0, 0],
++        flags: 0,
++        behavior: 20, // End.DT46 (RFC 8986 s4.8)
++        structure: Some(Srv6SidStructure::VIRTAX_DEFAULT),
++    };
++    let msgs = announce_srv6(own_b, &[prefix.clone()], sid);
++    assert_eq!(msgs.len(), 1);
++    let _ = cmd_b.send(Command::Send(msgs, None));
++
++    let heard_reach = timeout(Duration::from_secs(5), async {
++        loop {
++            match ev_a.recv().await {
++                Some(Event::Heard(Heard::Changes(changes))) => {
++                    if changes.iter().any(|c| matches!(c, Change::Evpn { reach: Some(r), .. } if r.block == "10.64.0.0/24".parse().unwrap() && r.prefix_sid == Some(sid))) {
++                        break true;
++                    }
++                }
++                Some(_) => {}
++                None => break false,
++            }
++        }
++    }).await.expect("timeout waiting for EVPN reach");
++    assert!(heard_reach, "speaker A did not hear EVPN Type 5 + SRv6 Attr 40 UPDATE");
++
++    let wmsgs = withdraw(own_b.endpoint, &[prefix]);
++    let _ = cmd_b.send(Command::Send(wmsgs, None));
++    let heard_withdraw = timeout(Duration::from_secs(5), async {
++        loop {
++            match ev_a.recv().await {
++                Some(Event::Heard(Heard::Changes(changes))) => {
++                    if changes.iter().any(|c| matches!(c, Change::Evpn { reach: None, .. })) {
++                        break true;
++                    }
++                }
++                Some(_) => {}
++                None => break false,
++            }
++        }
++    }).await.expect("timeout waiting for EVPN withdraw");
++    assert!(heard_withdraw, "speaker A did not hear EVPN withdraw");
++
++    drop(cmd_a);
++    drop(cmd_b);
++    let _ = task_a.await.expect("speaker A task panicked");
++    let _ = task_b.await.expect("speaker B task panicked");
++}
++
++#[tokio::test]
++#[ignore]
++async fn srv6_frr_bgpd_evpn_peer() {
++    use tokio::net::TcpStream;
++    use crate::codec::{Srv6PrefixSid, Srv6SidStructure};
++    use crate::wire::{Mark, Prefix, RouteTarget, Targets, Vni, announce_srv6, withdraw};
++    use std::collections::BTreeSet;
++
++    let peer_addr = std::env::var("VX_FRR_PEER_ADDR")
++        .expect("set VX_FRR_PEER_ADDR=127.0.0.1:1790");
++    let stream = TcpStream::connect(&peer_addr)
++        .await
++        .expect("connect to external FRR bgpd");
++
++    let settings = Settings {
++        as_number: number(65201),
++        router_id: Ipv4Addr::new(10, 255, 0, 201),
++        hold: hold(30),
++        restart: Restart::Fresh,
++        most_routes: 64,
++    };
++    let (cmd, cmd_in) = mpsc::unbounded_channel();
++    let (ev_out, mut ev) = mpsc::channel(32);
++    let task = tokio::spawn(drive(stream, Session::new(settings), cmd_in, ev_out));
++
++    // Wait for real FRR bgpd Established (OPEN + KEEPALIVE)
++    let agreed = timeout(Duration::from_secs(10), async {
++        loop {
++            match ev.recv().await {
++                Some(Event::Up(a)) => break a,
++                Some(_) => {}
++                None => panic!("FRR session ended before Established"),
++            }
++        }
++    })
++    .await
++    .expect("timeout waiting for FRR bgpd Established");
++    println!("FRR_PEER_UP: peer_as={} peer_id={}", agreed.peer_as.get(), agreed.peer_id);
++    assert_eq!(agreed.peer_as, number(65012));
++
++    let own = leaf_own(201);
++    let mut rt_set = BTreeSet::new();
++    rt_set.insert("65201:100".parse::<RouteTarget>().expect("rt"));
++    let prefix = Prefix {
++        mark: Mark::new(1),
++        vni: Vni::new(100).unwrap(),
++        block: "10.64.0.0/24".parse().unwrap(),
++        targets: Targets::new(rt_set).unwrap(),
++    };
++    let sid = Srv6PrefixSid {
++        sid: [0xfd, 0x1f, 0xb1, 0x5d, 0x3e, 0xc4, 0, 2, 0x14, 0, 0, 0x64, 0, 0, 0, 0],
++        flags: 0,
++        behavior: 20, // End.DT46 (RFC 8986 s4.8)
++        structure: Some(Srv6SidStructure::VIRTAX_DEFAULT),
++    };
++    let (ack_tx, ack_rx) = tokio::sync::oneshot::channel();
++    let _ = cmd.send(Command::Send(announce_srv6(own, &[prefix.clone()], sid), Some(ack_tx)));
++    timeout(Duration::from_secs(5), ack_rx).await.expect("announce flush timeout").expect("ack dropped");
++    println!("FRR_SENT_EVPN_T5_ATTR40: 10.64.0.0/24 vni=100 behavior=End.DT46(20)");
++
++    // Hold open briefly so external script can inspect FRR RIB via vtysh, then withdraw
++    let hold_secs: u64 = std::env::var("VX_FRR_HOLD_SECS").ok().and_then(|s| s.parse().ok()).unwrap_or(5);
++    tokio::time::sleep(Duration::from_secs(hold_secs)).await;
++
++    let (w_tx, w_rx) = tokio::sync::oneshot::channel();
++    let _ = cmd.send(Command::Send(withdraw(own.endpoint, &[prefix]), Some(w_tx)));
++    timeout(Duration::from_secs(5), w_rx).await.expect("withdraw flush timeout").expect("wack dropped");
++    tokio::time::sleep(Duration::from_millis(500)).await;
++    drop(cmd);
++    let _ = task.await.expect("session task panicked");
++    println!("FRR_PEER_DONE_OK");
++}
+diff --git a/fabric/src/speaker_tests.rs b/fabric/src/speaker_tests.rs
+index a50983722..4bc0acd24 100644
+--- a/fabric/src/speaker_tests.rs
++++ b/fabric/src/speaker_tests.rs
+@@ -377,6 +377,7 @@ async fn seen_says_each_link_and_what_each_network_learned_and_announces() {
+         endpoint: Ipv4Addr::new(10, 255, 0, 1),
+         router: RouterAddress::new([2, 0, 0, 0, 0, 1]),
+         targets: BTreeSet::from(["65100:1001".parse().expect("a target")]),
++        prefix_sid: None,
+     };
+     let key = crate::wire::EvpnKey::Prefix {
+         distinguisher: crate::wire::Distinguisher::Ipv4 {
+@@ -1166,6 +1167,7 @@ async fn seen_does_not_count_a_route_passed_over_as_another_networks_own() {
+         endpoint: Ipv4Addr::new(10, 255, 0, 1),
+         router: RouterAddress::new([2, 0, 0, 0, 0, 1]),
+         targets: BTreeSet::from(["65100:2002".parse().expect("a target")]),
++        prefix_sid: None,
+     };
+     let key = crate::wire::EvpnKey::Prefix {
+         distinguisher: crate::wire::Distinguisher::Ipv4 {
 diff --git a/fabric/src/wire.rs b/fabric/src/wire.rs
-index c9bed5b73..b49451524 100644
+index c9bed5b73..f715a9f4b 100644
 --- a/fabric/src/wire.rs
 +++ b/fabric/src/wire.rs
 @@ -6,7 +6,7 @@ use ipnet::Ipv4Net;
@@ -414,7 +642,15 @@ index c9bed5b73..b49451524 100644
  #[must_use]
  pub fn withdraw(endpoint: EndpointAddress, prefixes: &[Prefix]) -> Vec<Message> {
      packed(prefixes, |chunk| Update {
-@@ -375,7 +395,8 @@ fn is_end_of_rib(update: &Update) -> Option<Family> {
+@@ -279,6 +299,7 @@ pub struct Reach {
+     pub endpoint: Ipv4Addr,
+     pub router: RouterAddress,
+     pub targets: BTreeSet<RouteTarget>,
++    pub prefix_sid: Option<Srv6PrefixSid>,
+ }
+ 
+ #[derive(Clone, Debug, PartialEq, Eq)]
+@@ -375,7 +396,8 @@ fn is_end_of_rib(update: &Update) -> Option<Family> {
          && update.origin.is_none()
          && update.path.is_none()
          && update.reach.is_none()
@@ -424,3 +660,11 @@ index c9bed5b73..b49451524 100644
      match &update.unreach {
          None if bare => Some(Family::Ipv4),
          Some(MpUnreach::Evpn(routes)) if bare && routes.is_empty() => Some(Family::Evpn),
+@@ -448,6 +470,7 @@ pub fn hear(update: &Update, peer: AsNumber) -> Heard {
+                             endpoint,
+                             router,
+                             targets: read.targets.clone(),
++                            prefix_sid: update.prefix_sid,
+                         })
+                     }
+                     _ => None,

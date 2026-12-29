@@ -1,31 +1,31 @@
 # 3-Minute Demo Video Script (`vx-ipv6`)
 
-Target length: **2:45** (strictly under the 3:00 cap — judges explicitly do **not** run submitted code for security reasons, so this video is your primary proof).
+Target length: **2:45** (strictly under the 3:00 cap — terminal-first infrastructure proof!).
 
 ## Pre-Recording Checklist
-- Production UI running (`cd web && npm run start`) on `http://localhost:3000`.
 - Terminal font 15–16 pt, clean desktop, notifications muted.
-- Pre-open tabs: `/`, `/workspace`, `docs/BPF_TEST_RUN_PROOF.md`, `docs/LIVE_HARDENED_PROOF.md`, `docs/SRV6_FABRIC_PROOF.md`.
+- Pre-open markdown/log views: `docs/PROD_WORKER_PROOF.md`, `docs/SRV6_FABRIC_PROOF.md`, `docs/BPF_TEST_RUN_PROOF.md`, and optional web companion (`http://localhost:3000/`).
 
 ## Shot List & Narration
 
-1. **0:00 – 0:25 | Hook: Live Smoking Gun (`0.1.23` & `v0.1.25`)**
-   - *Show:* `/` hero (`Stock 0.1.23` tab) + `docs/LIVE_PROOF.md`.
-   - *Say:* "Boot a stock Virtax 0.1.23 microVM and `eth0` already runs MTU 1450 — with IPv6 stuck in `tentative` forever because `machine.rs` drops non-IPv4 packets. Even in `v0.1.25`, `programs.rs:811` still asserts `fn ipv6_is_dropped()`. That's Roadmap Item 01: IPv6 for machines."
-2. **0:25 – 1:10 | 28/28 Real Linux `BPF_PROG_TEST_RUN` Kernel Security Matrix**
-   - *Show:* `docs/BPF_TEST_RUN_PROOF.md` (scroll through all 28 cases + ns/pkt column).
-   - *Say:* "We built a hardened Aya TCX ingress classifier (`at_the_ipv6_machine`, split out for the 512-byte BPF stack), compiled cleanly with zero warnings against `v0.1.25`, and ran 28 adversarial assertions straight through the Linux `6.18.0-boxd6` kernel BPF interpreter. IPv4 and ARP pass through untouched in 78 to 79 nanoseconds. Spoofed MAC, spoofed source IPv6, rogue RA, Redirect, router-flagged NA, fragment extension headers, gateway `:22`, node-guard, and fail-closed egress all drop in 97 to 322 nanoseconds. Inline `RS → 88B RA`, `NS → 32B NA`, and even/odd-offset TCP SYN MSS `1440 → 1390` clamping all verify to checksum `0x0000`."
-3. **1:10 – 2:00 | Live MicroVM: 7 µs `RS → RA`, 133 KB Bulk SHA-256, Blocks & Point-Fork**
-   - *Show:* `docs/LIVE_HARDENED_PROOF.md` (`mch_444c86b89f2b672d8636`, `VX_REASONS`, `tcpdump`, `M1` vs `M2` fork).
-   - *Say:* "Attached live on a real Virtax microVM tap: `RS → 88B RA` completes in 7 microseconds, SLAAC configures global IPv6, a 133,200-byte bulk HTTP/IPv6 transfer matches SHA-256 byte-for-byte with `options [mss 1390]`, and `fe80::1:22`, `::1:8095`, and node-guard `fd00:99::1:443` are all dropped directly in the kernel. Our live point-fork check proved Virtax re-keys MAC and IPv4 automatically (`02:00:0a:40:00:02 → 03`), making EUI-64 IPv6 collision-free — with zero leftover resources."
-4. **2:00 – 2:30 | Active-Active SRv6 ECMP, `202/202` `virtax-fabric` & `13/13` SRv6 BPF**
-   - *Show:* `docs/SRV6_FABRIC_PROOF.md` (`273/250`, `247/273`, `202 passed`, `way0=31 way1=33`, `last_entry=255`).
-   - *Say:* "After `laurci` asked about SRv6 multi-path fabric on top of the EVPN BGP announcer, we built all three layers: native active-active 2-spine ECMP across both IPv6 (`End.DT6`: 273 vs 250 packets) and IPv4-in-SRv6 (`End.DX4`: 247 vs 273 packets) with `0%` loss failover; a real RFC 9252 Attribute 40 patch in `boxd-sh/virtax` `v0.1.25` `fabric/` passing 202 of 202 tests including loopback TCP, unknown Sub-Sub-TLV skipping, non-L3-Service TLV pass-through, and malformed withdraw; and a wired `at_the_srv6_fabric` eBPF classifier passing 13 of 13 kernel `BPF_PROG_TEST_RUN` assertions with 31/33 flow distribution and `last_entry=255` overflow protection."
-5. **2:30 – 2:45 | Interactive Workspace & Honest Scope**
-   - *Show:* `/` (`SRv6 + EVPN BGP` tab) + `/workspace` + `LICENSING.md`.
-   - *Say:* "18 Rust tests, 7 TS parity tests, 28 + 13 = 41 kernel `BPF_PROG_TEST_RUN` assertions, 202 `virtax-fabric` tests, active-active dual-stack SRv6 ECMP, and `REUSE.toml` SPDX licensing. Live tap left stock `virtax-worker` untouched; SRv6 lab used `End.DT6` + `End.DX4` because `6.18.0-boxd6` lacks `CONFIG_NET_VRF`. Thanks for watching."
+1. **0:00 – 0:25 | Hook: Stock Gap (`0.1.23` & `v0.1.26`)**
+   - *Show:* `docs/LIVE_PROOF.md` (`tentative` on `eth0`) + `worker/network/tests/programs.rs:812` (`fn ipv6_is_dropped()`).
+   - *Say:* "Boot a stock Virtax microVM and `eth0` already uses MTU 1450 — with IPv6 stuck in `tentative` forever. Even in `v0.1.26`, `programs.rs:812` still asserts `fn ipv6_is_dropped()`. That's Roadmap Item 01: IPv6 for machines."
+2. **0:25 – 1:15 | Real Swapped `virtax-worker` + `virtax-control` `v0.1.26` (Zero Custom Loader)**
+   - *Show:* `docs/PROD_WORKER_PROOF.md` §1–2 (`WORKER_BUILD_RC=0`, `CTL_UPGRADE_RC=0`, `ctl-0` `5-14` + `worker-0` `5-14`, cluster held at `12`, `vx machine create`, `fd1f:b15d:3ec4:4000:0:aff:fe40:2/64`, `vx-ipv6-ctl.py status`, `systemctl restart virtax-worker`, point-fork `02 → 03`, 3-VM churn, `PIN_COUNT=2`).
+   - *Say:* "We built the full patched `v0.1.26` `virtax-worker` release binary (`67 MB`), installed it with automatic rollback and a separate `taps-v6/` pin directory, and wrote a zero-`bpftool` operator CLI using direct Linux `bpf(2)` syscalls. With zero custom loader and zero `arp on`, stock `vx machine create` boots straight into global SLAAC IPv6 with a default route via `fe80::1`. Restarting `virtax-worker` preserves the pin and address, point-fork re-keys MAC and IPv4 automatically, and three churn VMs leave zero leaked pins."
+3. **1:15 – 1:55 | 41/41 `v0.1.26` Kernel `BPF_PROG_TEST_RUN` + Cross-VM Geneve UDP/`6082`**
+   - *Show:* `docs/PROD_WORKER_PROOF.md` §3 & §5 (`28/28` + `13/13` `PerCpuArray`, Geneve `1402B` pass / `1403B` fail, `133,210 B` SHA-256, `udp/6082` pcap + inner IPv6 `options [mss 1390]`).
+   - *Say:* "All 41 kernel `BPF_PROG_TEST_RUN` assertions pass on the `v0.1.26` ELF: IPv4/ARP bypass in 72 ns, security drops in 87–284 ns, inline `RS → 88B RA` in 1.76 µs, `NS → 32B NA` in 1.99 µs, and `at_the_srv6_fabric` with `PerCpuArray` counters splits 64 flows 31/33 across both spines with `last_entry=255` overflow protection and `way0_delta=0 way1_delta=20` failover. Across two separate `fra` VMs directly on Virtax's UDP/`6082` Geneve port (`MTU 1450`), `ping6` hits 0% loss, `1402 B` passes while `1403 B` fails locally, a 133,210-byte `curl -6` matches SHA-256 byte-for-byte, and `tcpdump` confirms inner IPv6 `options [mss 1390]`."
+4. **1:55 – 2:30 | `wire::Reach.prefix_sid`, External FRR `8.4.4` `bgpd` & Active-Active SRv6 Lab**
+   - *Show:* `docs/PROD_WORKER_PROOF.md` §4 (`208 passed`, `FRR3_DONE=0`, `valid, external, best #1`, `attrlen 128`) + `docs/SRV6_FABRIC_PROOF.md` (`40/40` v6 + `40/40` v4, failover `0%` loss).
+   - *Say:* "For `laurci`'s SRv6 + EVPN BGP feedback, our `v0.1.26` `fabric/` patch forwards `prefix_sid` into `wire::Reach`, passes 208 unit tests, asserts `r.prefix_sid == Some(sid)` across two TCP speakers, and peers live with real external FRRouting `bgpd 8.4.4` over `[::1]:1790` — installing our EVPN Type 5 `End.DT46` route as `best #1` and withdrawing cleanly. Our 6-netns active-active 2-spine lab proves 40/40 IPv6 (`End.DT6`) and 40/40 IPv4 (`End.DX4`) flows with 0% loss failover."
+5. **2:30 – 2:45 | Honest Scope & Companion Web App**
+   - *Show:* `/` + `/architecture` + `/proofs` + `LICENSING.md`.
+   - *Say:* "`REUSE.toml`-aligned SPDX licensing, 18 Rust tests, 7 TS parity tests, Python wire verifier, and a 5-page companion web UI. Honest limits: `ctl-0` and `worker-0` run `v0.1.26` while `ingress-0` stays on `0.1.23`, `modprobe vrf` confirmed `6.18.0-boxd6` lacks `CONFIG_NET_VRF` for live `End.DT46`, and FRR `8.4.4` accepted `attrlen 128` without printing Attr `40` in CLI. Thanks for watching."
 
 ## Judge Q&A Cheat Lines
-- *"Why `1390` vs `1360`?"* — Internal Geneve MTU `1450` gives `1390` (`1450 - 40 - 20`). Both Virtax's public-port ingress (`docs.virtax.dev/internals/ingress.md`) and 2-SID SRv6 (`1500 - 40 - 8 - 32 = 1420`) converge on **`1360`**.
-- *"Why `End.DT46` instead of `End.DT4` + `End.DT6`?"* — 1× SID and 1× RFC 9252 Route Type 5 announcement per tenant VNI instead of 2×. Because `CONFIG_NET_VRF` is absent in `6.18.0-boxd6`, our live dual-stack lab ran **`End.DT6 table 254` + `End.DX4 nh4`** while `End.DT46 = 20` is verified in the RFC 9252 Attribute 40 BGP codec (`202/202` `virtax-fabric` tests).
-- *"Did you leave any cluster resources behind?"* — No: `0 machines, 0 points, 0 networks, 0 disks`, `0` leftover `vx-sr-*` netns.
+- *"Why `taps-v6/` separate from `taps/`?"* — `take_the_taps()` iterates `taps/` on worker restart; separate pins prevent IPv6 links from colliding with `at_the_machine` recovery.
+- *"Why direct `bpf(2)` in `vx-ipv6-ctl.py`?"* — Custom kernels like `6.18.0-boxd6` lack a matching `linux-tools` `bpftool` package.
+- *"Why `End.DT46` in BGP but `End.DT6` + `End.DX4` live?"* — `End.DT46` halves SID/BGP state; `6.18.0-boxd6` lacks `CONFIG_NET_VRF` (`vrftable`), whereas `End.DT6 table 254` + `End.DX4 nh4` run natively with zero kernel rebuild.
+- *"Did you leave any temporary VMs or resources behind?"* — No: `virtax-ipv6-w2` destroyed, `0 machines, 0 points, 0 networks, 0 disks`, `taps-v6/` empty.

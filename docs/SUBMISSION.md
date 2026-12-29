@@ -1,25 +1,26 @@
 # Virtax Holiday Hackathon Submission (`vx-ipv6`)
 
-Form URL: `https://virtax.dev/hackathon/submit/` (deadline: **2 January 2027, 23:59 CET**).
+Form URL: `https://virtax.dev/hackathon/submit/` (deadline: **2 January 2027, 23:59 CET**, winners **8 January 2027**).
 
 ## Field Drafts
 
 - **Team name:** *(enter exact name you registered with — max 60 chars)*
 - **Your email:** *(any registered team member email — max 120 chars)*
-- **Code:** `https://github.com/toufiqfarhan0/virtax-h` *(public, standalone repo with patches — no full fork required)*
+- **Code:** `https://github.com/toufiqfarhan0/virtax-h` *(public, standalone repo with rebased `v0.1.26` patches)*
 - **Video:** `https://youtu.be/...` *(upload ≤ 3:00 screen recording following `docs/DEMO.md`)*
 - **Demo (optional):** *(leave empty or paste deployed URL)*
 - **What you built (40–3,000 chars — copy-ready):**
 
-> vx-ipv6 adds dual-stack IPv6 (Roadmap 01) plus an SRv6 active-active multi-path fabric + EVPN BGP Prefix-SID layer to Virtax, built directly on laurci's feedback ("check out srv6 / multi-path fabric / on top of the EVPN bgb announcer").
+> vx-ipv6 ships native dual-stack IPv6 (Roadmap 01) plus an SRv6 multi-path fabric + RFC 9252 EVPN BGP Prefix-SID layer for Virtax, built directly on laurci's SRv6/EVPN feedback and melchior0048's prod-readiness review.
 >
-> Verified on Virtax 0.1.23 (boxd fra, kernel 6.18.0-boxd6, ABI 2) and upstream v0.1.25 (b04059eb6, cluster rules v13): stock 0.1.23 microVMs boot with eth0 MTU 1450 stuck in "fe80::aff:fe40:2/64 scope link tentative", and v0.1.25 worker/network/tests/programs.rs:811 still asserts fn ipv6_is_dropped().
+> Upstream boxd-sh/virtax v0.1.26 (e16fa1628) still asserts fn ipv6_is_dropped() at worker/network/tests/programs.rs:812; stock 0.1.23 microVMs boot with eth0 MTU 1450 stuck in fe80::aff:fe40:2/64 scope link tentative.
 >
-> Built during the hackathon:
-> 1. Hardened Aya TCX classifier at_the_ipv6_machine (patches/worker/ebpf/src/ndp_aya.rs, GPL-2.0-only, Order::First for 512B BPF stack). Zero warnings on v0.1.25, passes 6.18.0-boxd6 verifier. 28/28 Linux BPF_PROG_TEST_RUN (tests/bpf_test_run/): IPv4/ARP TCX_NEXT 78-79 ns, spoof/rogue/ext-hdr/gw:22/node/egress drops 97-322 ns, even/odd MSS 1440->1390 670-790 ns, NS->32B NA 2090 ns, RS->88B RA 2180 ns, all csums 0x0000. Live tap proof (mch_444c86b89f2b672d8636): 7 us RS->RA, 133,200 B HTTPv6 SHA-256, live drops, point-fork MAC/IPv4 re-key (docs/LIVE_HARDENED_PROOF.md).
-> 2. Active-active 2-spine dual-stack SRv6 ECMP (tests/live/verify_srv6_multipath.sh, spine tag 0x01): native equal-weight nexthop encap seg6 verified 40/40 IPv6 End.DT6 (273/250 pkts) + 40/40 IPv4 End.DX4 (247/273 pkts), RT6 type=4 options [mss 1360] (matching Virtax's ingress default!), failover 0% loss (spine-a delta=0, spine-b +30 pkts, 133,210 B SHA-256 match on v4+v6), 0 leftover netns (docs/SRV6_FABRIC_PROOF.md).
-> 3. Real v0.1.25 fabric/ EVPN BGP patch (patches/virtax-fabric-srv6.patch): RFC 9252 PREFIX_SID=40 (0xC0/0xD0, skips unknown TLVs, RFC 7606 withdraw) + wire::announce_srv6() (End.DT46=20 default) -> 202/202 virtax-fabric tests passing incl. loopback TCP UPDATE socket test.
-> 4. Wired at_the_srv6_fabric eBPF classifier (srv6_fabric.rs, 1.68s bpfel, 0 warnings): 13/13 Linux BPF_PROG_TEST_RUN (41 ns bypass, 77 ns SRH accept, way0=31/way1=33 ECMP, last_entry=255 overflow guard, 20/20 failover).
-> 5. 18/18 Rust tests, 7/7 TS parity, Python RFC verifier, REUSE.toml SPDX (LICENSING.md), Next.js 15 app.
+> Built during the hackathon & verified on v0.1.26 (Linux 6.18.0-boxd6):
+> 1. Real swapped v0.1.26 virtax-worker (67 MB, WORKER_BUILD_RC=0) & virtax-control ctl-0 (36 MB, CTL_UPGRADE_RC=0, both reporting BUILD 8879778c328afbbf / RULES 5-14; ingress-0 remains 0.1.23 so Virtax holds cluster rules at 12). Worker attaches at_the_ipv6_machine at TCX Order::First with separate taps-v6/ restart-safe pins and 6 pinned maps (incl. PerCpuArray VX_SRV6_STATS). Managed by scripts/install-worker-ipv6.sh (auto-rollback) & scripts/vx-ipv6-ctl.py (direct Linux bpf(2), zero bpftool dep, incl. clear-node).
+> 2. Hardened 7-step native vx CLI E2E (E2E_RC=0, zero custom aya loader, zero arp on): vx machine create boots fd1f:b15d:3ec4:4000:0:aff:fe40:2/64 dynamic + default via fe80::1, systemctl restart preserves taps-v6/ & IPv6, point-fork re-keys MAC 02->03, 3-VM churn leaves PIN_COUNT=2 and 0 leaks (docs/PROD_WORKER_PROOF.md).
+> 3. 41/41 v0.1.26 kernel BPF_PROG_TEST_RUN: 28/28 at_the_ipv6_machine (72 ns bypass, 87-284 ns drops, 1760 ns RS->88B RA, 1990 ns NS->32B NA, odd/even MSS 1440->1390, csum 0x0000) + 13/13 at_the_srv6_fabric (PerCpuArray, 49 ns bypass, 104 ns SRH, way0=31/way1=33, 75 ns last_entry=255 guard, way0_delta=0 way1_delta=20 failover).
+> 4. v0.1.26 fabric/ EVPN BGP patch (27,541 B): forwards prefix_sid into wire::Reach (208 passed; 0 failed; 4 ignored + 2-speaker TCP FSM asserting Reach.prefix_sid == Some(sid)). Peered live against real external FRR bgpd 8.4.4 over [::1]:1790 (FRR3_DONE=0, EVPN T5 attrlen 128 valid/best #1, clean withdraw & Cease).
+> 5. Cross-VM Geneve IPv6 on real UDP/6082 (MTU 1450): ping6 0% loss (9.181 ms), 1402B ok / 1403B fail, 133,210 B curl -6 SHA-256 match, outer UDP/6082 pcap + inner IPv6 TCP SYN/SYN-ACK options [mss 1390]. Active-active 2-spine SRv6 lab: 40/40 v6 End.DT6 + 40/40 v4 End.DX4, 0% loss failover (docs/SRV6_FABRIC_PROOF.md).
+> 6. 18/18 Rust tests, 7/7 TS parity, Python RFC verifier, REUSE.toml SPDX (LICENSING.md), optional Next.js companion UI (/, /architecture, /proofs, /workspace, /pitch).
 >
-> Scope: live tap proof left stock virtax-worker untouched; fabric patch verified via unit+loopback TCP tests (no external ToR switch); SRv6 lab used End.DT6+End.DX4 across netns (6.18.0-boxd6 lacks CONFIG_NET_VRF for End.DT46).
+> Scope: ingress-0 stayed on 0.1.23 (holding rules at 12); modprobe vrf confirmed 6.18.0-boxd6 lacks CONFIG_NET_VRF for live End.DT46 (lab ran End.DT6+End.DX4); FRR 8.4.4 needed [::1] for RFC 8950 cap 5 and does not print Attr 40 in CLI; M2 showed NO-CARRIER right after point restore.

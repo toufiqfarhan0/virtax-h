@@ -16,98 +16,89 @@ const RECEIPTS: Record<
   }
 > = {
   microvm: {
-    label: "Live MicroVM",
-    file: "docs/LIVE_PROOF.md",
-    heading: "Stock Virtax 0.1.23 leaves guest IPv6 stuck in tentative.",
-    note: "Captured verbatim on a 4 vCPU / 16 GiB boxd VM (0.1.23, kernel 6.18.0-boxd6, ABI 2, build 517bf4dd52412aa4). Upstream v0.1.25 (b04059eb6) still asserts fn ipv6_is_dropped() at worker/network/tests/programs.rs:811.",
+    label: "Live Worker + ctl-0 v0.1.26",
+    file: "docs/PROD_WORKER_PROOF.md",
+    heading: "Real swapped v0.1.26 ctl-0 + worker-0 boot native dual-stack SLAAC.",
+    note: "Zero custom aya loader, zero manual arp on. Both ctl-0 (36 MB) and worker-0 (67 MB) run build 8879778c328afbbf (RULES 5-14); ingress-0 stays on 0.1.23 so Virtax safely holds cluster rules at 12.",
     code: `NAME      KIND     ARCHITECTURE  ADDRESS         MEMBERSHIP  PLACEMENT  HEALTH  BUILD             RULES
-ctl-0     control  x86-64        10.255.255.251                                 517bf4dd52412aa4  5-12
-worker-0  worker   x86-64        10.255.255.249  serving     included   alive   517bf4dd52412aa4  5-12
+ctl-0     control  x86-64        10.255.255.251                                 8879778c328afbbf  5-14
+worker-0  worker   x86-64        10.255.255.249  serving     included   alive   8879778c328afbbf  5-14
 
-$ vx machine exec mch_2c79fc0c70916c4d0308 -- ip addr
+$ vx machine create <disk> --net eth0=<net> --wait   # zero custom loader
 6: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1450 qdisc pfifo_fast qlen 1000
     link/ether 02:00:0a:40:00:02 brd ff:ff:ff:ff:ff:ff
     inet 10.64.0.2/32 scope global eth0
-       valid_lft forever preferred_lft forever
-    inet6 fe80::aff:fe40:2/64 scope link tentative 
-       valid_lft forever preferred_lft forever`,
-  },
-  bpf: {
-    label: "Live eBPF Proof",
-    file: "docs/LIVE_EBPF_PROOF.md",
-    heading: "7 µs inline RS → 88B RA, SLAAC, ping6 0% loss, HTTP/IPv6 200 OK.",
-    note: "Compiled cleanly against both 91f574d (1.31s) and v0.1.25 b04059eb6 (12.81s), accepted by Linux 6.18.0-boxd6 BPF verifier, and attached live at TCX ingress Order::First on real Virtax 0.1.23 microVM mch_81ef5be79eeacf3f0dab (virtax-xe604e43).",
-    code: `PASS: kernel BPF verifier ACCEPTED at_the_machine on Linux 6.18.0-boxd6!
-PASS: kernel BPF verifier ACCEPTED at_the_ipv6_machine on Linux 6.18.0-boxd6!
-
-# Live capture on mch_81ef5be79eeacf3f0dab (virtax-xe604e43, ifindex=17):
-18:51:30.493349 fe80::aff:fe40:2 > ff02::2: ICMP6, router solicitation, length 16
-18:51:30.493356 fe80::1 > fe80::aff:fe40:2: ICMP6, router advertisement, length 88  # 7 us!
-
-6: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1450 qlen 1000
     inet6 fd1f:b15d:3ec4:4000:0:aff:fe40:2/64 scope global dynamic flags 100
     inet6 fe80::aff:fe40:2/64 scope link
 default via fe80::1 dev eth0  metric 1024
 
---- fd1f:b15d:3ec4:4000::1 ping statistics ---
-3 packets transmitted, 3 packets received, 0% packet loss (avg 0.224 ms)
-HTTP/1.0 200 OK -> vx-ipv6-live-ok
-DBG [total, noconf, notap, matched_tap, redir(7), drop(2), ok(0), next(-1)] = [19, 0, 0, 19, 1, 0, 18, 0]
+$ sudo python3 scripts/vx-ipv6-ctl.py status   # direct bpf(2), incl. clear-node
+VX_REASONS: TOTAL_IPV6=73 REPLY_RA=8 PASS_DAD_NS=16 PASS_MLDV2=49
+PIN_COUNT=2 (post-churn) -> PROD_WORKER_E2E_ALL_CHECKS_PASSED (E2E_RC=0)`,
+  },
+  bpf: {
+    label: "41/41 BPF + UDP/6082",
+    file: "docs/PROD_WORKER_PROOF.md",
+    heading: "41/41 v0.1.26 kernel BPF_PROG_TEST_RUN + real UDP/6082 Geneve.",
+    note: "Executed on the compiled v0.1.26 ELF (Linux 6.18.0-boxd6) plus real cross-VM Geneve directly on Virtax's UDP/6082 between two fra VMs with verbatim inner IPv6 TCP MSS capture.",
+    code: `# at_the_ipv6_machine (28/28 on v0.1.26 ELF):
+PASS  1. ipv4-passthrough               TCX_NEXT(-1)       72 ns/pkt
+PASS  3. spoofed-src-mac-drop           TC_ACT_SHOT(2)     87 ns/pkt
+PASS  8. gateway-ns-reply-na-32b        TC_ACT_REDIRECT  1990 ns/pkt
+PASS  9. router-solicit-reply-ra-88b    TC_ACT_REDIRECT  1760 ns/pkt
+PASS 24. guest-ns-external-egress-drop  TC_ACT_SHOT(2)    284 ns/pkt
 
-# Hardened v0.1.25 BPF_PROG_TEST_RUN (28/28):
-IPv4/ARP TCX_NEXT: 78-79 ns/pkt | drops: 97-322 ns/pkt | MSS 1440->1390: 670-790 ns/pkt
-NS -> 32B NA: 2,090 ns/pkt | RS -> 88B RA: 2,180 ns/pkt | all NA/RA/TCP csum: 0x0000`,
+# Real Cross-VM Geneve UDP/6082 (10.50.219.155 <-> 10.49.24.240, MTU 1450):
+ping6: 4/4, 0% packet loss (avg 9.181 ms) | 1402B ok / 1403B message too long
+curl -6 133,210 B SHA-256: ecad258e47ff61436dca7fe114458e1b78142c17f39e1e2633e7d09b20f376a0
+IP6 fd1f:b15d:3ec4:6082::1.34334 > fd1f:b15d:3ec4:6082::2.18080: Flags [S], options [mss 1390,...]`,
   },
   srv6: {
-    label: "SRv6 + EVPN BGP",
-    file: "docs/SRV6_FABRIC_PROOF.md",
-    heading: "Active-active 2-spine ECMP, 202/202 virtax-fabric tests, 13/13 SRv6 BPF.",
-    note: "Built directly on laurci's feedback: native dual-stack SRv6 ECMP (End.DT6 + End.DX4, spine tag 0x01) on 6.18.0-boxd6, RFC 9252 Attribute 40 patched into real boxd-sh/virtax v0.1.25 fabric/, and called at_the_srv6_fabric eBPF classifier verified in-kernel.",
-    code: `# 1. Live active-active 2-spine ECMP + dual-stack (tests/live/verify_srv6_multipath.sh):
-V6_ECMP_MODE=native_nexthop_via_multipath   (End.DT6 table 254, ECMP_V6_FLOWS_OK=40/40 x 133,210 B)
-  spine-a: 273 pkts (46,340 B) | spine-b: 250 pkts (42,426 B)
-V4_ECMP_MODE=native_lwt_multipath           (End.DX4 nh4,       ECMP_V4_FLOWS_OK=40/40 x 133,210 B)
-  spine-a: 247 pkts            | spine-b: 273 pkts
-Failover (spine-a down): ping6 0% loss (0.083-0.104 ms), ping4 0% loss (0.088-0.108 ms)
-  spine-a delta=0 | spine-b delta=+30 pkts | v4+v6 133,210 B SHA-256 EXACT MATCH
-Wire: RT6 (len=4, type=4, segleft=1 -> 0, [1]fd1f:b15d:3ec4:a01:100:1::) options [mss 1360]
+    label: "SRv6 + FRR 8.4.4 BGP",
+    file: "docs/PROD_WORKER_PROOF.md & docs/SRV6_FABRIC_PROOF.md",
+    heading: "208 virtax-fabric + Reach.prefix_sid, FRR 8.4.4 EVPN peer, PerCpuArray BPF.",
+    note: "Built directly on laurci's feedback: real v0.1.26 fabric/ patch forwards prefix_sid into wire::Reach and peers live with FRRouting bgpd 8.4.4 over [::1]:1790, plus active-active 2-spine SRv6 ECMP (docs/SRV6_FABRIC_PROOF.md).",
+    code: `# 1. Real boxd-sh/virtax v0.1.26 fabric/ EVPN BGP patch (27,541 B):
+cargo test -p virtax-fabric --lib -> ok. 208 passed; 0 failed; 4 ignored (26.30s)
+  2-speaker TCP FSM asserts r.prefix_sid == Some(sid)
 
-# 2. Real boxd-sh/virtax v0.1.25 fabric/ EVPN BGP patch (patches/virtax-fabric-srv6.patch):
-cargo test -p virtax-fabric --lib -> ok. 202 passed; 0 failed; 2 ignored (25.41s)
-  incl. TCP loopback, unknown Sub-Sub-TLV skip, Label-Index pass, malformed withdraw
+# 2. Live external FRRouting bgpd 8.4.4 peering ([::1]:1790, AS 65012 <-> 65201):
+*> [5]:[0]:[24]:[10.64.0.0]  10.255.0.201  65201 i  (RT:65201:100 ET:8, attrlen 128)
+  valid, external, bestpath-from-AS 65201, best -> withdrawn cleanly (FRR3_DONE=0, 5.50s)
 
-# 3. Called eBPF classifier at_the_srv6_fabric (13/13 BPF_PROG_TEST_RUN):
-PASS [01] ipv4_bypass_tcx_next         41 ns/pkt
-PASS [03] valid_2sid_srh_accept        77 ns/pkt
+# 3. Wired eBPF classifier at_the_srv6_fabric (PerCpuArray, 13/13 BPF_PROG_TEST_RUN):
+PASS [01] ipv4_bypass_tcx_next         49 ns/pkt
+PASS [03] valid_2sid_srh_accept       104 ns/pkt
+PASS [04] ecmp_flow_sticky_same_label  way=1 (s0=0, s1=10)
 PASS [05] ecmp_64_flows_hit_both       way0=31 way1=33
-PASS [10] drop_srh_last_entry_255      72 ns/pkt
-PASS [12] in_kernel_failover_spine_b   20/20 flows -> way=1
-ALL 13/13 SRv6 BPF_PROG_TEST_RUN ASSERTIONS PASSED!`,
+PASS [10] drop_srh_last_entry_255      75 ns/pkt
+PASS [12] in_kernel_failover_spine_b   way0_delta=0 way1_delta=20`,
   },
   diff: {
     label: "Upstream Diff",
     file: "patches/virtax-worker-ebpf-ipv6.patch",
     heading: "Surgical diff following Virtax's own TC classifier split.",
-    note: "Copy patches/worker/ebpf/src/ndp_aya.rs to worker/ebpf/src/ndp.rs before applying. worker/ebpf/src/main.rs is identical between 91f574d and v0.1.25; patches/virtax-worker-network-ipv6.patch is rebased to v0.1.25 line 1082.",
+    note: "Copy patches/worker/ebpf/src/ndp_aya.rs to worker/ebpf/src/ndp.rs and srv6_fabric.rs to worker/ebpf/src/srv6_fabric.rs before applying. Both diffs are rebased cleanly to boxd-sh/virtax v0.1.26 (e16fa1628) and compiled into the live 67 MB virtax-worker binary.",
     code: `diff --git a/worker/ebpf/src/main.rs b/worker/ebpf/src/main.rs
-index 4656d2f..f69d2df 100644
+index 4656d2f43..cc5cf9b29 100644
 --- a/worker/ebpf/src/main.rs
 +++ b/worker/ebpf/src/main.rs
-@@ -24,6 +24,7 @@ mod hairpin;
+@@ -24,6 +24,8 @@ mod hairpin;
  mod machine;
  mod maps;
  mod names;
 +mod ndp;
++mod srv6_fabric;
  mod nodes;
  mod packet;
  mod wrap;
-@@ -90,6 +91,26 @@ pub fn from_this_host(ctx: TcContext) -> i32 {
+@@ -90,6 +92,32 @@ pub fn from_this_host(ctx: TcContext) -> i32 {
      }
  }
  
 +/// Companion TCX ingress classifier for dual-stack IPv6 NDP/SLAAC/PMTUD on a Virtax tap.
-+/// Designed to attach at \`Order::First\` ahead of \`at_the_machine\`; non-IPv6 frames
-+/// return \`TC_ACT_UNSPEC\` (\`TCX_NEXT\`) and fall straight through to IPv4/ARP.
++/// Attaches at \`Order::First\` ahead of \`at_the_machine\`; non-IPv6 frames return
++/// \`TC_ACT_UNSPEC\` (\`TCX_NEXT\`) and fall straight through to IPv4/ARP.
 +#[classifier]
 +pub fn at_the_ipv6_machine(mut ctx: TcContext) -> i32 {
 +    let Some(config) = maps::config() else {
@@ -122,6 +113,13 @@ index 4656d2f..f69d2df 100644
 +        return aya_ebpf::bindings::TC_ACT_UNSPEC;
 +    };
 +    ndp::handle_ipv6_action(&mut ctx, config, own)
++}
++
++/// Companion TCX classifier validating RFC 8754 SRH headers and running
++/// flow-sticky \`MOST_WAYS = 8\` ECMP selection with PerCpuArray counters.
++#[classifier]
++pub fn at_the_srv6_fabric(ctx: TcContext) -> i32 {
++    srv6_fabric::handle_srv6(&ctx)
 +}`,
   },
 };
@@ -153,9 +151,11 @@ export function ProofTabs() {
           return (
             <button
               key={key}
+              id={`proof-tab-${key}`}
               type="button"
               role="tab"
               aria-selected={active}
+              aria-controls={`proof-panel-${key}`}
               onClick={() => {
                 setTab(key);
                 setCopied(false);
@@ -174,6 +174,9 @@ export function ProofTabs() {
 
       <div
         key={tab}
+        id={`proof-panel-${tab}`}
+        role="tabpanel"
+        aria-labelledby={`proof-tab-${tab}`}
         className="panel-enter mt-6 overflow-hidden rounded-2xl border border-[#C9C4B8] bg-[#F1EFEA]"
       >
         <div className="flex flex-col justify-between gap-4 border-b border-[#DDD9CF] bg-[#ECEAE3] px-6 py-5 sm:flex-row sm:items-start">

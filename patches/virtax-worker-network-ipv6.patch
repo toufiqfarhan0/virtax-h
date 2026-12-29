@@ -1,10 +1,40 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0 AND LicenseRef-Virtax-Small-Company-Exception
-# Reference patch against boxd-sh/virtax v0.1.25 (b04059eb6) — context lines follow upstream Core license.
+# Rebased cleanly onto boxd-sh/virtax v0.1.26 (e16fa1628) — context lines follow upstream Core license.
 diff --git a/worker/network/src/network.rs b/worker/network/src/network.rs
-index 4c119c126..210fc531d 100644
+index 8d8df31af..3d574d32d 100644
 --- a/worker/network/src/network.rs
 +++ b/worker/network/src/network.rs
-@@ -97,6 +97,7 @@ pub(crate) const EDGES: &str = "edges";
+@@ -31,7 +31,7 @@ pub const TUNNEL: &str = "virtax-net-tun";
+ pub const DEVICE: &str = "virtax-net0";
+ pub const FABRIC_TUNNEL: &str = "virtax-net-fab";
+ 
+-const MAPS: [&str; 40] = [
++const MAPS: [&str; 46] = [
+     names::NAMES_DEVICES,
+     names::NAMES_SCOPES,
+     names::NETS,
+@@ -72,6 +72,12 @@ const MAPS: [&str; 40] = [
+     names::ANSWERED_FROM,
+     names::FROM_WORKER,
+     names::SEGMENTS,
++    "VX_REASONS",
++    "VX_EGRESS_CFG",
++    "VX_EGRESS6",
++    "VX_NODES6",
++    "VX_SRV6_WAYS",
++    "VX_SRV6_STATS",
+ ];
+ /// Every map of the worker's programs that keeps a machine's connections,
+ /// by the machine's address in its key: a machine that goes leaves no
+@@ -93,6 +99,7 @@ const EDGE_CONNECTIONS: [&str; 1] = [names::ENTERED];
+ const SINGLE_NODE_MAPS: [&str; 2] = [names::SINGLE_NODE_CONFIG, names::SINGLE_NODE_PORTS];
+ const GONE: [&str; 2] = ["VIRTAX_REPLIES", "VIRTAX_BACK"];
+ pub(crate) const TAPS: &str = "taps";
++pub(crate) const TAPS_V6: &str = "taps-v6";
+ /// Where the links of the devices for names are pinned, each by its device's
+ /// name.
+ pub(crate) const NAMES: &str = "names";
+@@ -101,6 +108,7 @@ pub(crate) const EDGES: &str = "edges";
  #[derive(Clone, Copy, Debug)]
  pub(crate) enum Program {
      AtTheMachine,
@@ -12,7 +42,21 @@ index 4c119c126..210fc531d 100644
      AtTheConnectedMachine,
      FromTheFabric,
      FromTheNames,
-@@ -135,6 +136,7 @@ impl Program {
+@@ -113,7 +121,12 @@ pub(crate) enum Program {
+ }
+ 
+ impl Program {
+-    const WORKER: [Self; 3] = [Self::AtTheMachine, Self::FromOtherHosts, Self::FromThisHost];
++    const WORKER: [Self; 4] = [
++        Self::AtTheMachine,
++        Self::AtTheIpv6Machine,
++        Self::FromOtherHosts,
++        Self::FromThisHost,
++    ];
+     const EDGE: [Self; 2] = [Self::AtTheEdge, Self::BackOut];
+     const CONNECTED: [Self; 3] = [
+         Self::AtTheConnectedMachine,
+@@ -139,6 +152,7 @@ impl Program {
      pub(crate) const fn name(self) -> &'static str {
          match self {
              Self::AtTheMachine => "at_the_machine",
@@ -20,11 +64,35 @@ index 4c119c126..210fc531d 100644
              Self::AtTheConnectedMachine => "at_the_connected_machine",
              Self::FromTheFabric => "from_the_fabric",
              Self::FromTheNames => "from_the_names",
-@@ -1077,6 +1079,13 @@ impl Network {
+@@ -411,7 +425,7 @@ impl Network {
+         )?;
+         netlink.add_address(device, settings.gateway)?;
+ 
+-        for directory in [TAPS, NAMES] {
++        for directory in [TAPS, TAPS_V6, NAMES] {
+             let path = settings.pins.join(directory);
+             std::fs::create_dir_all(&path).map_err(|source| Error::File {
+                 action: "making",
+@@ -573,6 +587,14 @@ impl Network {
+                 error!(tap = name, index, error = %error, "the tap's entry cannot be written: it keeps the program it had");
+                 continue;
+             }
++            let pin_v6 = self.settings.pins.join(TAPS_V6).join(name);
++            if let Err(error) = self.update(
++                Program::AtTheIpv6Machine,
++                Hook::new(index, TcAttachType::Ingress, Order::First),
++                &pin_v6,
++            ) {
++                warn!(tap = name, index, error = %error, "at_the_ipv6_machine could not be updated on restart; continuing with IPv4 program");
++            }
+             let program = Program::at_the_tap(tap.scope);
+             match self.update(
+                 program,
+@@ -1172,6 +1194,13 @@ impl Network {
          self.look_soon(name.as_str(), index);
          let set = started.elapsed();
          let pin = self.settings.pins.join(TAPS).join(name.as_str());
-+        let pin_v6 = self.settings.pins.join(TAPS).join(format!("{}.v6", name.as_str()));
++        let pin_v6 = self.settings.pins.join(TAPS_V6).join(name.as_str());
 +        attach(
 +            &mut self.ebpf,
 +            Program::AtTheIpv6Machine,
@@ -34,3 +102,11 @@ index 4c119c126..210fc531d 100644
          attach(
              &mut self.ebpf,
              Program::at_the_tap(scope),
+@@ -1482,6 +1511,7 @@ impl Network {
+             self.forget_tap(index)?;
+             self.netlink.remove(index)?;
+         }
++        unpin(&self.settings.pins.join(TAPS_V6).join(name.as_str()))?;
+         unpin(&self.settings.pins.join(TAPS).join(name.as_str()))?;
+         info!(tap = %name, "the tap is gone");
+         Ok(())

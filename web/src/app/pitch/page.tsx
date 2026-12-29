@@ -152,7 +152,7 @@ export default function PitchPage() {
 
                 <div className="flex flex-col justify-between rounded-[8px] border-[2.5px] border-[#1E2024] bg-[#ECEAE3] p-5 shadow-[5px_5px_0_#1E2024]">
                   <div className="font-mono text-[11px] font-bold uppercase tracking-[0.08em] text-[#1E2024]">
-                    Verified in boxd-sh/virtax v0.1.23–v0.1.25
+                    Verified in boxd-sh/virtax v0.1.23–v0.1.26
                   </div>
                   <ul className="mt-3 space-y-2 font-mono text-[clamp(11px,1.05vw,13px)] font-semibold text-[#1E2024]">
                     <li>arp.rs → IPv4 ARP only</li>
@@ -343,15 +343,15 @@ export default function PitchPage() {
               <div className="grid grid-cols-1 gap-[3%] sm:grid-cols-3">
                 {[
                   {
-                    badge: "RUST CORE + CLI",
-                    title: "14 / 14 tests passing",
-                    body: "crates/vx-ipv6-core & vx-ipv6-cli: RFC 4193/4291/4443/4861/5952 + selftest.",
+                    badge: "RUST WORKSPACE + CLI",
+                    title: "18 / 18 tests passing",
+                    body: "crates/vx-ipv6-core (14) + vx-srv6-fabric (4) + vx-ipv6-cli selftest.",
                     bg: "bg-[#DCEAE1]",
                   },
                   {
                     badge: "VIRTAX PATCHES",
-                    title: "3 / 3 compiled ok",
-                    body: "ndp.rs, ipv6_egress.rs, network_v6.rs + additive protobuf contract.",
+                    title: "4 / 4 compiled ok",
+                    body: "ndp.rs, ipv6_egress.rs, srv6_fabric.rs, network_v6.rs + v0.1.26 diffs.",
                     bg: "bg-[#E0E6EE]",
                   },
                   {
@@ -402,25 +402,25 @@ export default function PitchPage() {
               <div className="grid grid-cols-1 gap-[3.5%] sm:grid-cols-2">
                 <div className="rounded-[8px] border-[2.5px] border-[#1E2024] bg-[#DCEAE1] p-[6%] shadow-[4px_4px_0_#1E2024]">
                   <div className="font-mono text-[11px] font-bold uppercase text-[#1E2024]">
-                    Verified locally right now
+                    Verified right now
                   </div>
                   <ul className="mt-3 space-y-2 text-[clamp(12.5px,1.2vw,15.5px)] font-medium text-[#1E2024]">
-                    <li>• cargo test --workspace (14/14) &amp; TS parity (7/7)</li>
-                    <li>• Live 0.1.23 capture &amp; v0.1.25 BPF verifier ACCEPT</li>
-                    <li>• 7 µs inline RS→RA, SLAAC &amp; ping6 0% loss</li>
-                    <li>• Guest HTTP/IPv6 wget 200 OK (mch_81ef5be79eeacf3f0dab)</li>
+                    <li>• cargo test --workspace (18/18) &amp; TS parity (7/7)</li>
+                    <li>• ctl-0 + worker-0 v0.1.26 · 41/41 BPF_PROG_TEST_RUN</li>
+                    <li>• 1.76 µs RS→RA · real UDP/6082 mss 1390 · 0% loss</li>
+                    <li>• 208 fabric tests + live FRR 8.4.4 EVPN peering</li>
                   </ul>
                 </div>
 
                 <div className="rounded-[8px] border-[2.5px] border-[#1E2024] bg-[#F1EFEA] p-[6%] shadow-[4px_4px_0_#1E2024]">
                   <div className="font-mono text-[11px] font-bold uppercase text-[#1E2024]">
-                    Remaining stretch (Linux KVM ≥ 6.17)
+                    Honest remaining scope
                   </div>
                   <ul className="mt-3 space-y-2 text-[clamp(12.5px,1.2vw,15.5px)] font-medium text-[#1E2024]">
-                    <li>• Replacing running /usr/local/bin/virtax-worker</li>
-                    <li>• Attaching at_the_ipv6_machine in network.rs</li>
-                    <li>• Live curl -6 over Geneve UDP/6082</li>
-                    <li>• CI probe at .github/workflows/verify-kvm.yml</li>
+                    <li>• Upgrading ingress-0 from 0.1.23 (holding rules at 12)</li>
+                    <li>• FRR 8.4.4 CLI printing optional Attr 40 TLV</li>
+                    <li>• Physical ToR switch silicon peering</li>
+                    <li>• Live End.DT46 (6.18.0-boxd6 lacks vrf module)</li>
                   </ul>
                 </div>
               </div>

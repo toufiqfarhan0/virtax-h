@@ -92,7 +92,8 @@ ip -n "$NS_GB" -6 route add default via fd1f:b15d:3ec4:200::1
 ip -n "$NS_GB" -4 route add default via 10.200.0.1
 
 # SRv6 SIDs (48b cluster block + 16b worker + 8b behavior + 24b vni + 32b arg)
-# Behavior tags match exact RFC 8986 / IANA codes: 0x01=End, 0x04=End.DX4, 0x12(18)=End.DT6
+# Behavior tags: IANA RFC 8986 codes are End=1 (0x01), End.DX4=17 (0x11), End.DT6=18 (0x12).
+# This lab encodes tags 0x01 (End), 0x04 (lab tag for End.DX4), and 0x12 (End.DT6) in the SID bytes.
 SPINE_A_SID="fd1f:b15d:3ec4:a01:100:1::"
 SPINE_B_SID="fd1f:b15d:3ec4:b01:100:1::"
 W1_DT6_SID="fd1f:b15d:3ec4:1:1200:64::"

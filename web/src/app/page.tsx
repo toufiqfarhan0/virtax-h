@@ -31,14 +31,14 @@ const UPSTREAM_ROWS = [
     file: "worker/ebpf/src/{main,machine}.rs",
     limit: "machine.rs drops non-IPv4; main.rs uses 464/512 B stack",
     patch: "patches/virtax-worker-ebpf-ipv6.patch",
-    status: "BPF VERIFIED",
+    status: "LIVE v0.1.26",
     tone: "bg-[#DCEAE1] text-[#1F4E37]",
   },
   {
-    file: "worker/ebpf/src/arp.rs",
-    limit: "Answers IPv4 ARP (0x0806) only",
-    patch: "patches/worker/ebpf/src/ndp_aya.rs",
-    status: "BPF VERIFIED",
+    file: "worker/network/src/network.rs",
+    limit: "taps/ only; no at_the_ipv6_machine attach or taps-v6/ pin",
+    patch: "patches/virtax-worker-network-ipv6.patch",
+    status: "LIVE v0.1.26",
     tone: "bg-[#DCEAE1] text-[#1F4E37]",
   },
   {
@@ -70,10 +70,10 @@ const UPSTREAM_ROWS = [
     tone: "bg-[#E3E0D7] text-[#3E424A]",
   },
   {
-    file: "fabric/src/{codec,codec/read,wire}.rs",
+    file: "fabric/src/{codec,codec/read,codec_tests,rib_tests,session_tests,speaker_tests,wire}.rs",
     limit: "No RFC 9252 SRv6 Prefix-SID (Attr 40)",
     patch: "patches/virtax-fabric-srv6.patch",
-    status: "202/202 FABRIC",
+    status: "208 + FRR 8.4.4",
     tone: "bg-[#DCEAE1] text-[#1F4E37]",
   },
   {
@@ -174,6 +174,30 @@ export default function LandingPage() {
           </div>
         </section>
 
+        {/* Band 1b — Verified v0.1.26 production snapshot */}
+        <section className="border-b border-[#DDD9CF] bg-[#ECEAE3]">
+          <div className="mx-auto grid w-full max-w-[1280px] grid-cols-2 gap-8 px-6 py-10 md:grid-cols-4 lg:px-10">
+            {[
+              { stat: "67 + 36 MB", label: "Swapped v0.1.26 worker + ctl-0", sub: "Zero loader · taps-v6/ · rules 5-14" },
+              { stat: "41 / 41", label: "Kernel BPF_PROG_TEST_RUN", sub: "28 IPv6 + 13 PerCpuArray SRv6" },
+              { stat: "FRR 8.4.4", label: "208 Fabric + Live EVPN Peer", sub: "Reach.prefix_sid · attrlen 128" },
+              { stat: "UDP / 6082", label: "Cross-VM Geneve IPv6", sub: "0% loss · mss 1390 · 133 KB SHA-256" },
+            ].map((item) => (
+              <div key={item.label}>
+                <div className="font-display text-[clamp(26px,3vw,36px)] font-semibold tracking-[-0.03em] text-[#1E2024]">
+                  {item.stat}
+                </div>
+                <div className="mt-1 text-[13.5px] font-medium text-[#1E2024]">
+                  {item.label}
+                </div>
+                <div className="mt-0.5 font-mono text-[11px] text-[#5D626D]">
+                  {item.sub}
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
         {/* Band 2 — Plain-English explainer on soft linen */}
         <section className="border-b border-[#DDD9CF] bg-[#F1EFEA]">
           <div className="mx-auto w-full max-w-[1280px] px-6 py-24 lg:px-10">
@@ -250,7 +274,7 @@ export default function LandingPage() {
         </section>
 
         {/* Band 6 — Upstream map + reproduce + honest scope */}
-        <section className="bg-[#F1EFEA]">
+        <section className="border-b border-[#DDD9CF] bg-[#F1EFEA]">
           <div className="mx-auto w-full max-w-[1280px] px-6 py-24 lg:px-10">
             <div className="max-w-[660px]">
               <p className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#5D626D]">
@@ -308,7 +332,8 @@ export default function LandingPage() {
                   <code>{`cargo test --workspace
 python tests/interop/verify_ndp_frames.py virtax-prod-eu
 cd web && npm test && npm run typecheck && npm run build
-bash tests/live/verify_live_virtax.sh   # Linux KVM >= 6.17`}</code>
+sudo bash scripts/install-worker-ipv6.sh /path/to/virtax-worker
+VIRTAX_API=... VIRTAX_API_KEY=... bash tests/live/verify_prod_worker_e2e.sh`}</code>
                 </pre>
               </div>
 
@@ -318,14 +343,18 @@ bash tests/live/verify_live_virtax.sh   # Linux KVM >= 6.17`}</code>
                     Verified
                   </div>
                   <p className="mt-1.5 text-[14.5px] leading-[1.6] text-[#3E424A]">
-                    18/18 Rust tests, 7/7 TS parity tests, Python NA/RA verifier,
-                    28/28 <code className="font-mono text-[12.5px]">at_the_ipv6_machine</code> +
-                    13/13 <code className="font-mono text-[12.5px]">at_the_srv6_fabric</code>{" "}
-                    Linux <code className="font-mono text-[12.5px]">BPF_PROG_TEST_RUN</code>,
-                    202/202 <code className="font-mono text-[12.5px]">virtax-fabric</code>{" "}
-                    EVPN BGP tests (RFC 9252 Attr 40 over TCP), live Virtax 0.1.23 microVM
-                    (7 µs RS→RA, 133 KB SHA-256, point-fork), and active-active 2-spine
-                    dual-stack SRv6 ECMP (40/40 IPv6 + 40/40 IPv4).
+                    Live swapped <code className="font-mono text-[12.5px]">ctl-0</code> +{" "}
+                    <code className="font-mono text-[12.5px]">worker-0</code>{" "}
+                    <code className="font-mono text-[12.5px]">v0.1.26</code> (zero custom loader,
+                    <code className="font-mono text-[12.5px]">taps-v6/</code> restart recovery,
+                    <code className="font-mono text-[12.5px]">PIN_COUNT=2</code>), 41/41{" "}
+                    <code className="font-mono text-[12.5px]">BPF_PROG_TEST_RUN</code>{" "}
+                    (<code className="font-mono text-[12.5px]">PerCpuArray</code> SRv6),
+                    208 <code className="font-mono text-[12.5px]">virtax-fabric</code> tests +{" "}
+                    <code className="font-mono text-[12.5px]">Reach.prefix_sid</code> + external{" "}
+                    <code className="font-mono text-[12.5px]">FRR 8.4.4</code> EVPN peering,
+                    cross-VM Geneve on real UDP/6082 (0% loss, <code className="font-mono text-[12.5px]">mss 1390</code>,
+                    133,210 B SHA-256), 18/18 Rust &amp; 7/7 TS tests.
                   </p>
                 </div>
                 <div className="border-t border-[#DDD9CF] pt-4">
@@ -333,21 +362,114 @@ bash tests/live/verify_live_virtax.sh   # Linux KVM >= 6.17`}</code>
                     Honest scope
                   </div>
                   <p className="mt-1.5 text-[14.5px] leading-[1.6] text-[#3E424A]">
-                    Live tap proof attached via <code className="font-mono text-[12.5px]">aya</code>{" "}
-                    loader leaving stock <code className="font-mono text-[12.5px]">virtax-worker</code>{" "}
-                    untouched; multi-node Geneve <code className="font-mono text-[12.5px]">curl -6</code>{" "}
-                    needs a 2-node cluster.{" "}
-                    <code className="font-mono text-[12.5px]">virtax-fabric-srv6.patch</code>{" "}
-                    is verified via unit + loopback TCP tests (not yet peered with an external ToR switch);
-                    SRv6 lab ran across Linux netns using{" "}
-                    <code className="font-mono text-[12.5px]">End.DT6</code> +{" "}
-                    <code className="font-mono text-[12.5px]">End.DX4</code> because{" "}
+                    <code className="font-mono text-[12.5px]">ingress-0</code> stayed on{" "}
+                    <code className="font-mono text-[12.5px]">0.1.23</code> (holding cluster rules at 12);
+                    external BGP ran against <code className="font-mono text-[12.5px]">FRR 8.4.4</code>{" "}
+                    over <code className="font-mono text-[12.5px]">[::1]:1790</code> (accepted{" "}
+                    <code className="font-mono text-[12.5px]">attrlen 128</code>, CLI does not print Attr 40);
+                    <code className="font-mono text-[12.5px]">modprobe vrf</code> confirmed{" "}
                     <code className="font-mono text-[12.5px]">6.18.0-boxd6</code> lacks{" "}
-                    <code className="font-mono text-[12.5px]">CONFIG_NET_VRF</code> for{" "}
+                    <code className="font-mono text-[12.5px]">CONFIG_NET_VRF</code> for live{" "}
                     <code className="font-mono text-[12.5px]">End.DT46</code>.
                   </p>
                 </div>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Band 7 — Built for production & judge deep-dive pages */}
+        <section className="bg-[#F8F7F4]">
+          <div className="mx-auto w-full max-w-[1280px] px-6 py-24 lg:px-10">
+            <div className="max-w-[660px]">
+              <p className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#5D626D]">
+                Production Hardening &amp; Judge Guide
+              </p>
+              <h2 className="font-display mt-3 text-[clamp(30px,3.8vw,46px)] font-semibold leading-[1.06] tracking-[-0.03em] text-[#1E2024]">
+                Hardened beyond a prototype — explore deeper.
+              </h2>
+            </div>
+
+            <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {[
+                {
+                  label: "Restart Safety",
+                  title: "Separate taps-v6/ pin directory",
+                  body: "take_the_taps() iterates taps/ on restart; isolating IPv6 TCX links preserves live dual-stack state across systemctl restart virtax-worker.",
+                },
+                {
+                  label: "Zero bpftool Drift",
+                  title: "Direct Linux bpf(2) operator CLI",
+                  body: "scripts/vx-ipv6-ctl.py reads/writes all 6 pinned maps directly via SYS_bpf with strict proto/port validation — works on custom 6.18.0-boxd6 kernels.",
+                },
+                {
+                  label: "Safe Rollout",
+                  title: "Auto-rollback installer & PerCpuArray",
+                  body: "install-worker-ipv6.sh saves .stock, checks all 6 maps + taps-v6/, and rolls back cleanly on failure. VX_SRV6_STATS uses lock-free PerCpuArray<u64>.",
+                },
+              ].map((item) => (
+                <div
+                  key={item.title}
+                  className="rounded-2xl border border-[#DDD9CF] bg-[#F1EFEA] p-6"
+                >
+                  <div className="font-mono text-[10.5px] uppercase tracking-[0.12em] text-[#5D626D]">
+                    {item.label}
+                  </div>
+                  <h3 className="font-display mt-2 text-[19px] font-semibold text-[#1E2024]">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2.5 text-[14px] leading-[1.65] text-[#4B4E57]">
+                    {item.body}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                {
+                  href: "/architecture",
+                  title: "Architecture",
+                  desc: "End.DT46 tradeoffs, MTU/MSS math, 6 pinned maps, SPDX split.",
+                },
+                {
+                  href: "/proofs",
+                  title: "Proofs Ledger",
+                  desc: "Full v0.1.26 matrix, BPF timings, copy-paste judge commands.",
+                },
+                {
+                  href: "/workspace",
+                  title: "Workspace",
+                  desc: "Interactive ULA planner, packet tracer, egress auditor, hex frames.",
+                },
+                {
+                  href: "/pitch",
+                  title: "Pitch Deck",
+                  desc: "8-slide keyboard-driven overview for quick presentation.",
+                },
+              ].map((nav) => (
+                <Link
+                  key={nav.href}
+                  href={nav.href}
+                  className="group flex flex-col justify-between rounded-2xl border border-[#C9C4B8] bg-[#ECEAE3] p-5 transition-[background-color,transform] duration-150 hover:bg-[#E3E0D7] active:scale-[0.98]"
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className="font-display text-[17px] font-semibold text-[#1E2024]">
+                        {nav.title}
+                      </span>
+                      <ArrowRight
+                        size={15}
+                        weight="bold"
+                        className="text-[#5D626D] transition-transform group-hover:translate-x-0.5 group-hover:text-[#1E2024]"
+                      />
+                    </div>
+                    <p className="mt-2 text-[13.5px] leading-[1.55] text-[#4B4E57]">
+                      {nav.desc}
+                    </p>
+                  </div>
+                </Link>
+              ))}
             </div>
           </div>
         </section>
