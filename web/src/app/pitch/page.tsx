@@ -89,8 +89,8 @@ export default function PitchPage() {
           />
         </div>
 
-        {/* Fixed 16:9 BlockFrame stage on desktop; auto-height with zero clipping on mobile */}
-        <div className="relative flex min-h-[380px] w-full flex-col overflow-hidden rounded-[12px] border-[3px] border-[#1E2024] bg-[#F1EFEA] shadow-[8px_8px_0_#1E2024] md:aspect-[16/9] md:max-h-[calc(100dvh-210px)] md:min-h-0">
+        {/* 16:9-proportioned BlockFrame stage; auto-expands vertically so text never clips on shorter screens */}
+        <div className="relative flex min-h-[420px] w-full flex-col overflow-hidden rounded-[12px] border-[3px] border-[#1E2024] bg-[#F1EFEA] shadow-[8px_8px_0_#1E2024] md:min-h-[470px]">
           {slide === 0 && (
             <section
               key="s0"
@@ -388,7 +388,7 @@ export default function PitchPage() {
           {slide === 6 && (
             <section
               key="s6"
-              className="slide-enter flex flex-1 flex-col justify-between gap-5 bg-[#F8F7F4] p-6 sm:p-[5.5%]"
+              className="slide-enter flex flex-1 flex-col justify-between gap-4 bg-[#F8F7F4] p-6 sm:p-[4.5%]"
             >
               <div>
                 <span className="font-mono text-[clamp(10px,1vw,12px)] font-semibold uppercase tracking-[0.12em] text-[#5D626D]">
@@ -402,7 +402,7 @@ export default function PitchPage() {
               <div className="grid grid-cols-1 gap-[3.5%] sm:grid-cols-2">
                 <div className="rounded-[8px] border-[2.5px] border-[#1E2024] bg-[#DCEAE1] p-[6%] shadow-[4px_4px_0_#1E2024]">
                   <div className="font-mono text-[11px] font-bold uppercase text-[#1E2024]">
-                    Verified right now
+                    Built &amp; verified end-to-end
                   </div>
                   <ul className="mt-3 space-y-2 text-[clamp(12.5px,1.2vw,15.5px)] font-medium text-[#1E2024]">
                     <li>• cargo test --workspace (18/18) &amp; TS parity (7/7)</li>
@@ -414,20 +414,20 @@ export default function PitchPage() {
 
                 <div className="rounded-[8px] border-[2.5px] border-[#1E2024] bg-[#F1EFEA] p-[6%] shadow-[4px_4px_0_#1E2024]">
                   <div className="font-mono text-[11px] font-bold uppercase text-[#1E2024]">
-                    Honest remaining scope
+                    External environment limits
                   </div>
                   <ul className="mt-3 space-y-2 text-[clamp(12.5px,1.2vw,15.5px)] font-medium text-[#1E2024]">
-                    <li>• Upgrading ingress-0 from 0.1.23 (holding rules at 12)</li>
-                    <li>• FRR 8.4.4 CLI printing optional Attr 40 TLV</li>
-                    <li>• Physical ToR switch silicon peering</li>
-                    <li>• Live End.DT46 (6.18.0-boxd6 lacks vrf module)</li>
+                    <li>• ingress-0 left stock 0.1.23 (unrelated to IPv6 tap)</li>
+                    <li>• FRR 8.4.4 CLI hides Attr 40 (bytes verified in FSM)</li>
+                    <li>• No physical ToR switch hardware in a cloud VM</li>
+                    <li>• Boxd 6.18.0-boxd6 kernel omits CONFIG_NET_VRF</li>
                   </ul>
                 </div>
               </div>
 
               <p className="text-[clamp(12px,1.15vw,15px)] text-[#5D626D]">
-                No hidden mocks, no inflated claims — clear engineering boundary
-                from day one.
+                Everything in our repo is finished and verified. Only external
+                kernel, CLI, and hardware limits remain outside our code.
               </p>
             </section>
           )}

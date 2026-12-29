@@ -1,7 +1,7 @@
 # vx-ipv6 Technical Specification
 
 ## Scope
-`vx-ipv6` implements end-to-end dual-stack IPv6 addressing, Neighbor Discovery (RFC 4861), SLAAC Router Advertisements (RFC 4862 / RFC 8106 RDNSS), 128-bit eBPF egress rule evaluation, and deterministic tap decision tracing aligned with `boxd-sh/virtax` `v0.1.23` (`worker/ebpf`, `control/bin/src/network.rs`, `machine/proto`).
+`vx-ipv6` implements end-to-end dual-stack IPv6 addressing, Neighbor Discovery (RFC 4861), SLAAC Router Advertisements (RFC 4862 / RFC 8106 RDNSS), 128-bit eBPF egress rule evaluation, and deterministic tap decision tracing aligned with `boxd-sh/virtax` **`v0.1.26` (`e16fa1628`)** (`worker/ebpf`, `worker/network`, `fabric/`, `control/bin/src/network.rs`, `machine/proto`).
 
 This directly targets **Virtax Roadmap Item `01 Easier to self-host -> IPv6 for machines`**.
 
@@ -33,5 +33,6 @@ flowchart LR
 ```
 
 ## Explicit Verification Boundary (Honesty)
-- **Tested on Windows host (local CI):** Rust `vx-ipv6-core` unit tests, `vx-ipv6` CLI, TypeScript mirror tests, Next.js production build, and live Chrome E2E verification across `/`, `/pitch`, and `/workspace`.
-- **Requires Linux x86-64/arm64 KVM host (kernel ≥ 6.17):** Attaching `worker/ebpf` TC programs to real Linux tap devices, booting dual-stack microVMs under `virtax-worker`, and running `curl -6` across live Geneve UDP/6082. See `.github/workflows/verify-kvm.yml`.
+- **Tested on Windows host (local CI):** Rust `vx-ipv6-core` + `vx-srv6-fabric` unit tests (`18/18`), `vx-ipv6` CLI, TypeScript mirror tests (`7/7`), Python RFC wire verifier, Next.js production build (`9/9` routes), and live Chrome E2E verification across `/`, `/architecture`, `/proofs`, `/workspace`, `/pitch`, and `/api/health`.
+- **Verified live on Linux `6.18.0-boxd6` (boxd `fra`, `virtax-ipv6`):** Real swapped `v0.1.26` `virtax-control` (`ctl-0`) + `virtax-worker` (`worker-0`), hardened 7-step native `vx` CLI E2E (`PROD_WORKER_E2E_ALL_CHECKS_PASSED`), `41/41` kernel `BPF_PROG_TEST_RUN` (`28/28` IPv6 + `13/13` SRv6 `PerCpuArray`), `208` `virtax-fabric` tests + live external FRR `bgpd 8.4.4` peering (`[::1]:1790`), 6-netns SRv6 ECMP (`End.DT6` + `End.DX4`), and cross-VM Geneve UDP/`6082` (`133,210 B` `curl -6`, `mss 1390`). See [`docs/PROD_WORKER_PROOF.md`](PROD_WORKER_PROOF.md) and [`docs/SRV6_FABRIC_PROOF.md`](SRV6_FABRIC_PROOF.md).
+- **Still standalone / out of scope:** `ingress-0` remains stock `0.1.23` (holding cluster rules at `12`); `modprobe vrf` is absent on `6.18.0-boxd6` (no live `End.DT46`); `patches/control/network_v6.rs` & `patches/proto/ipv6_extension.proto` are not yet wired into `virtax-control` Raft consensus or `AAAA` DNS; `/workspace` runs the deterministic local TS mirror of `vx-ipv6-core`.

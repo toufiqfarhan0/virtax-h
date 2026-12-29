@@ -77,6 +77,92 @@ const BPF_IPV6_SAMPLE = [
   { test: "26. rogue-na-router-flag-drop", verdict: "TC_ACT_SHOT(2)", time: "219 ns/pkt" },
 ];
 
+const LIVE_COMMAND_GROUPS = [
+  {
+    title: "1. Offline suite (Windows / macOS / Linux)",
+    note: "Runs Rust tests (18/18), CLI smoke, standalone patch compiles (4/4), Python RFC wire verifier, TS parity (7/7), and Next.js build.",
+    label: "Local verification",
+    code: `# Windows PowerShell (runs everything in one command):
+powershell -ExecutionPolicy Bypass -File scripts/verify-all.ps1
+
+# Cross-platform step-by-step:
+cargo test --workspace
+cargo run --quiet --bin vx-ipv6 -- plan virtax-prod-eu 1 3
+cargo run --quiet --bin vx-ipv6 -- ndp virtax-prod-eu 1 1
+cargo run --quiet --bin vx-ipv6 -- selftest
+python tests/interop/verify_ndp_frames.py virtax-prod-eu
+(cd web && npm test && npm run typecheck && npm run build)`,
+  },
+  {
+    title: "2. Apply rebased v0.1.26 patches onto Virtax",
+    note: "Cleanly applies eBPF classifier, worker/network attach (taps-v6/), and fabric/ RFC 9252 EVPN BGP patches on boxd-sh/virtax v0.1.26 (e16fa1628).",
+    label: "Patch & test fabric/",
+    code: `git clone --branch v0.1.26 --depth 1 https://github.com/boxd-sh/virtax /tmp/virtax-0126
+cd /tmp/virtax-0126
+git apply /path/to/virtax-h/patches/virtax-worker-ebpf-ipv6.patch
+git apply /path/to/virtax-h/patches/virtax-worker-network-ipv6.patch
+git apply /path/to/virtax-h/patches/virtax-fabric-srv6.patch
+cp /path/to/virtax-h/patches/worker/ebpf/src/{ndp_aya,srv6_fabric}.rs worker/ebpf/src/
+
+# Verify 208 fabric tests (incl. 2-speaker TCP Reach.prefix_sid assertion):
+cargo test -p virtax-fabric --lib`,
+  },
+  {
+    title: "3. Install or roll back patched virtax-worker",
+    note: "Backs up stock binary to /usr/local/bin/virtax-worker.stock, verifies all 6 pinned maps + taps-v6/, and auto-rolls back on failure.",
+    label: "Safe worker swap",
+    code: `# Install patched v0.1.26 virtax-worker:
+sudo bash scripts/install-worker-ipv6.sh /path/to/target/release/virtax-worker
+
+# Revert cleanly to stock virtax-worker at any time:
+sudo bash scripts/install-worker-ipv6.sh --rollback`,
+  },
+  {
+    title: "4. Live 7-step native vx E2E + direct bpf(2) CLI",
+    note: "Zero custom loader, zero arp on. Verifies SLAAC, restart pin survival, point-fork MAC re-key (02→03), 3-VM churn (PIN_COUNT=2), and cleanup.",
+    label: "Live cluster E2E & maps",
+    code: `# Check service health & active nodes:
+systemctl is-active virtax-control virtax-worker virtax-ingress
+vx node list
+
+# Inspect all 6 pinned eBPF maps via direct SYS_bpf (no bpftool needed):
+sudo python3 scripts/vx-ipv6-ctl.py status
+
+# Manage egress rules & node guards:
+sudo python3 scripts/vx-ipv6-ctl.py add-rule 0 allow fd1f:b15d:3ec4::/48 any 0 65535
+sudo python3 scripts/vx-ipv6-ctl.py add-rule 1 deny ::/0 any 0 65535
+sudo python3 scripts/vx-ipv6-ctl.py add-node 0 fd00:99::/64
+sudo python3 scripts/vx-ipv6-ctl.py clear-node 0
+
+# Run full 7-step E2E suite:
+VIRTAX_API=... VIRTAX_API_KEY=... sudo -E bash tests/live/verify_prod_worker_e2e.sh`,
+  },
+  {
+    title: "5. Kernel BPF_PROG_TEST_RUN suites (41 / 41)",
+    note: "Runs straight inside Linux >= 6.17 kernel verifier: 28/28 at_the_ipv6_machine + 13/13 at_the_srv6_fabric (PerCpuArray counter deltas).",
+    label: "Kernel BPF verifier",
+    code: `# IPv6 classifier (28 assertions: 72 ns bypass, 1,760 ns RS->RA, 1,990 ns NS->NA):
+(cd tests/bpf_test_run && cargo build --release && sudo target/release/vx-bpf-test-run /path/to/virtax-worker-ebpf.elf)
+
+# SRv6 fabric classifier (13 assertions: 49 ns bypass, 104 ns SRH, way0=31/way1=33):
+(cd tests/bpf_srv6_test_run && cargo build --release && sudo target/release/vx-bpf-srv6-test-run /path/to/virtax-worker-ebpf.elf)`,
+  },
+  {
+    title: "6. External FRR 8.4.4 BGP peer & 6-netns SRv6 ECMP",
+    note: "Peering uses IPv6 loopback [::1]:1790 for RFC 8950 Extended Next Hop (cap 5). SRv6 lab runs End.DT6 + End.DX4 with spine-a failover.",
+    label: "BGP & SRv6 live lab",
+    code: `# Run ignored FRRouting bgpd 8.4.4 EVPN Type 5 interop test (with bgpd listening on [::1]:1790):
+VX_FRR_PEER_ADDR=[::1]:1790 cargo test -p virtax-fabric --lib srv6_frr_bgpd_evpn_peer -- --ignored --nocapture
+
+# Run 6-netns active-active 2-spine SRv6 ECMP + failover lab:
+sudo bash tests/live/verify_srv6_multipath.sh
+
+# Capture outer Geneve UDP/6082 & inner IPv6 TCP SYN MSS 1390 during cross-VM test:
+sudo tcpdump -i eth0 -nn "udp port 6082" -c 6
+sudo tcpdump -i vx-gen6 -nn "ip6 and tcp" -c 6`,
+  },
+];
+
 const HONEST_LIMITS = [
   {
     item: "ingress-0 stays on 0.1.23",
@@ -212,8 +298,38 @@ sudo bash tests/live/verify_srv6_multipath.sh`}
           </div>
         </section>
 
+        {/* Full copyable command reference */}
+        <section className="border-b border-[#DDD9CF] bg-[#F1EFEA]">
+          <div className="mx-auto w-full max-w-[1280px] px-6 py-20 lg:px-10">
+            <p className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#5D626D]">
+              Live Run Playbook · Click Copy on Any Step
+            </p>
+            <h2 className="font-display mt-2 text-[clamp(26px,3.2vw,38px)] font-semibold tracking-[-0.03em] text-[#1E2024]">
+              All terminal commands to reproduce the live run.
+            </h2>
+            <p className="mt-3 max-w-[66ch] text-[14.5px] leading-[1.6] text-[#4B4E57]">
+              Every command below corresponds directly to the proofs in{" "}
+              <code className="rounded bg-[#ECEAE3] px-1.5 py-0.5 font-mono text-[0.9em] text-[#1E2024]">docs/PROD_WORKER_PROOF.md</code>{" "}
+              and{" "}
+              <code className="rounded bg-[#ECEAE3] px-1.5 py-0.5 font-mono text-[0.9em] text-[#1E2024]">docs/SRV6_FABRIC_PROOF.md</code>.
+            </p>
+
+            <div className="mt-8 grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {LIVE_COMMAND_GROUPS.map((grp) => (
+                <div key={grp.title} className="flex flex-col rounded-2xl border border-[#DDD9CF] bg-[#F8F7F4] p-6">
+                  <h3 className="font-display text-[18px] font-semibold text-[#1E2024]">{grp.title}</h3>
+                  <p className="mt-1.5 text-[13.5px] leading-[1.55] text-[#4B4E57]">{grp.note}</p>
+                  <div className="mt-auto">
+                    <CopyCodeBlock label={grp.label} code={grp.code} />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* Honest scope */}
-        <section className="bg-[#F1EFEA]">
+        <section className="bg-[#F8F7F4]">
           <div className="mx-auto w-full max-w-[1280px] px-6 py-20 lg:px-10">
             <p className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#5D626D]">
               Known Boundaries
@@ -224,7 +340,7 @@ sudo bash tests/live/verify_srv6_multipath.sh`}
 
             <div className="mt-8 grid grid-cols-1 gap-6 md:grid-cols-2">
               {HONEST_LIMITS.map((l) => (
-                <div key={l.item} className="rounded-2xl border border-[#C9C4B8] bg-[#F8F7F4] p-6">
+                <div key={l.item} className="rounded-2xl border border-[#C9C4B8] bg-[#F1EFEA] p-6">
                   <h3 className="font-display text-[18px] font-semibold text-[#1E2024]">{l.item}</h3>
                   <p className="mt-2 text-[14px] leading-[1.65] text-[#4B4E57]">{l.detail}</p>
                 </div>

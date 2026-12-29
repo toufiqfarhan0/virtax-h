@@ -48,7 +48,7 @@ Today, `boxd-sh/virtax` (live-captured on `v0.1.23`, re-verified against **`v0.1
 
 - **Virtax operators & maintainers** implementing `01 Easier to self-host → IPv6 for machines`.
 - **Network engineers** designing dual-stack microVM clusters over Geneve UDP/6082 (understanding why RA MTU must be `1450`, why TCP MSS clamps to `1390`, why ICMPv6 Type 2 PMTUD must pass, why `L=0` avoids bridges, and why allowlists require `deny ::/0`).
-- **Hackathon judges** evaluating reproducible systems code with live Virtax 0.1.23 receipts and zero fabricated benchmarks.
+- **Hackathon judges** evaluating reproducible systems code with live Virtax `v0.1.26` `ctl-0` + `worker-0` receipts (plus preserved `0.1.23` / `v0.1.25` baselines) and zero fabricated benchmarks.
 
 ## Architecture
 
@@ -180,9 +180,41 @@ powershell -ExecutionPolicy Bypass -File scripts/verify-all.ps1
 
 Open:
 - Landing: `http://localhost:3000/`
+- Architecture: `http://localhost:3000/architecture`
+- Proofs: `http://localhost:3000/proofs`
 - Workspace: `http://localhost:3000/workspace`
 - Pitch deck: `http://localhost:3000/pitch`
 - Health check: `http://localhost:3000/api/health`
+
+### Live entry verification ("We may ask to see an entry run")
+
+Per the hackathon judging rule (*"We may ask to see an entry run."*), our live single-node cluster host (`virtax-ipv6`, boxd `fra`, kernel `6.18.0-boxd6`) stays running with both **`ctl-0` (`36 MB`)** and **`worker-0` (`67 MB`)** on patched **`v0.1.26` (`8879778c328afbbf`, `RULES 5-14`)**, backed up with `.stock` binaries and ready to demonstrate end-to-end on request through winner announcement (**8 Jan 2027**).
+
+To reproduce the patched `v0.1.26` build and run every live check on any Linux KVM host (kernel ≥ 6.17):
+
+```bash
+# 1. Apply rebased v0.1.26 patches onto boxd-sh/virtax v0.1.26 (e16fa1628)
+git clone --branch v0.1.26 --depth 1 https://github.com/boxd-sh/virtax /tmp/virtax-0126
+cd /tmp/virtax-0126
+git apply /path/to/virtax-h/patches/virtax-worker-ebpf-ipv6.patch
+git apply /path/to/virtax-h/patches/virtax-worker-network-ipv6.patch
+git apply /path/to/virtax-h/patches/virtax-fabric-srv6.patch
+cp /path/to/virtax-h/patches/worker/ebpf/src/{ndp_aya,srv6_fabric}.rs worker/ebpf/src/
+
+# 2. Verify fabric/ tests (208 passed) & install patched virtax-worker with auto-rollback
+cargo test -p virtax-fabric --lib
+# (build worker release per boxd-sh/virtax build docs, then install safely:)
+sudo bash /path/to/virtax-h/scripts/install-worker-ipv6.sh /path/to/target/release/virtax-worker
+# To revert cleanly at any time:
+# sudo bash /path/to/virtax-h/scripts/install-worker-ipv6.sh --rollback
+
+# 3. Run the 7-step native vx CLI E2E + direct bpf(2) map inspection + SRv6 lab
+sudo bash /path/to/virtax-h/tests/live/verify_prod_worker_e2e.sh
+sudo python3 /path/to/virtax-h/scripts/vx-ipv6-ctl.py status
+sudo bash /path/to/virtax-h/tests/live/verify_srv6_multipath.sh
+```
+
+*(Note: cross-VM Geneve UDP/`6082` proofs in [`docs/PROD_WORKER_PROOF.md`](docs/PROD_WORKER_PROOF.md) ran against a temporary second `fra` VM `virtax-ipv6-w2`, destroyed afterward to conserve credits — it can be recreated in ~1 minute for a live 2-host re-run if requested.)*
 
 ## Verified checks & exact output
 
@@ -215,23 +247,21 @@ Built directly from **`laurci`'s** live feedback on 28 Dec 2026 (*"check out srv
 
 ## Measured kernel security matrix (`BPF_PROG_TEST_RUN`)
 
-Executed straight inside Linux `6.18.0-boxd6` against the hardened `v0.1.25` (`b04059eb6`) `at_the_ipv6_machine` ELF (`tests/bpf_test_run/` — isolated in-memory maps, `repeat = 1000` for pass/drop latency):
+Executed straight inside Linux `6.18.0-boxd6` against the live **`v0.1.26` (`8879778c328afbbf`)** `at_the_ipv6_machine` ELF (`28/28 PASS`, isolated in-memory maps, `repeat = 1000` for pass/drop latency — full verbatim output in [`docs/PROD_WORKER_PROOF.md`](docs/PROD_WORKER_PROOF.md); earlier `v0.1.25` baseline preserved in [`docs/BPF_TEST_RUN_PROOF.md`](docs/BPF_TEST_RUN_PROOF.md)):
 
-| Check | Frame / Scenario | Verdict | Kernel Time |
+| Check | Frame / Scenario | Verdict | Kernel Time (`v0.1.26`) |
 | --- | --- | --- | --- |
-| Zero-touch fallback | IPv4 (`0x0800`) / ARP (`0x0806`) | `TCX_NEXT(-1)` | `78–79 ns/pkt` |
-| Anti-spoof (L2) | Spoofed source MAC (`02:de:ad:be:ef:01`) | `TC_ACT_SHOT(2)` | `97 ns/pkt` |
-| Anti-spoof (L3) | Spoofed IPv6 / `::` TCP / `::` NS node / ext NS | `TC_ACT_SHOT(2)` | `217–281 ns/pkt` |
-| Rogue / ext-hdr guard | Rogue RA, Redirect, `R=1` NA, Frag hdr, bad MC | `TC_ACT_SHOT(2)` | `183–244 ns/pkt` |
-| DAD / PMTUD / MLDv2 / DNS | DAD NS (`::`), Type 2, HBH MLDv2 `ff02::16`, `:53` | `TC_ACT_OK(0)` | `201–327 ns/pkt` |
-| Gateway guard | `fe80::1:22` & tenant `::1:22` SSH | `TC_ACT_SHOT(2)` | `256 ns/pkt` |
-| Node guard | `fd00:99::1:443` (`VX_NODES6`) | `TC_ACT_SHOT(2)` | `277 ns/pkt` |
-| Fail-closed egress | `EGRESS_UNSET` / `EGRESS_NONE` / `Rules` deny `:80` | `TC_ACT_SHOT(2)` | `228–322 ns/pkt` |
-| TCP SYN MSS clamp | `1440 → 1390` (even, 2-`NOP`, 1-`NOP` odd, csum `0x0000`) | `TC_ACT_OK(0)` | `670–790 ns/pkt` |
-| Inline NDP NA | `NS` → `86 B` (`32 B NA`, `R=1,S=1,O=1`, `csum 0x0000`) | `TC_ACT_REDIRECT(7)` | `2,090 ns/pkt` |
-| Inline SLAAC RA | `RS` → `142 B` (`88 B RA`, `A=1,L=0`, `MTU 1450`, `RDNSS`) | `TC_ACT_REDIRECT(7)` | `2,180 ns/pkt` |
-
-Full verbatim output: [`docs/BPF_TEST_RUN_PROOF.md`](docs/BPF_TEST_RUN_PROOF.md).
+| Zero-touch fallback | IPv4 (`0x0800`) / ARP (`0x0806`) | `TCX_NEXT(-1)` | `72 ns/pkt` |
+| Anti-spoof (L2) | Spoofed source MAC | `TC_ACT_SHOT(2)` | `87 ns/pkt` |
+| Anti-spoof (L3) | Spoofed IPv6 / `::` TCP / `::` NS node / ext NS | `TC_ACT_SHOT(2)` | `168–284 ns/pkt` |
+| Rogue / ext-hdr guard | Rogue RA, Redirect, `R=1` NA, Frag hdr, bad MC | `TC_ACT_SHOT(2)` | `171–219 ns/pkt` |
+| DAD / PMTUD / MLDv2 / DNS | DAD NS (`::`), Type 2, HBH MLDv2 `ff02::16`, `:53` | `TC_ACT_OK(0)` | `186–231 ns/pkt` |
+| Gateway guard | `fe80::1:22` & tenant `::1:22` SSH | `TC_ACT_SHOT(2)` | `191–201 ns/pkt` |
+| Node guard | `fd00:99::1:443` (`VX_NODES6`) | `TC_ACT_SHOT(2)` | `207 ns/pkt` |
+| Fail-closed egress | `EGRESS_UNSET` / `EGRESS_NONE` / `Rules` deny `:80` | `TC_ACT_SHOT(2)` | `216–236 ns/pkt` |
+| TCP SYN MSS clamp | `1440 → 1390` (even, 2-`NOP`, 1-`NOP` odd, csum `0x0000`) | `TC_ACT_OK(0)` | `730–971 ns/pkt` |
+| Inline NDP NA | `NS` → `86 B` (`32 B NA`, `R=1,S=1,O=1`, `csum 0x0000`) | `TC_ACT_REDIRECT(7)` | `1,990 ns/pkt` |
+| Inline SLAAC RA | `RS` → `142 B` (`88 B RA`, `A=1,L=0`, `MTU 1450`, `RDNSS`) | `TC_ACT_REDIRECT(7)` | `1,760 ns/pkt` |
 
 ## Alignment with Virtax internals & `origin/main` (28 Dec 2026)
 
