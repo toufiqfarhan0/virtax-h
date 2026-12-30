@@ -4,6 +4,10 @@ Every Virtax microVM gets a real **IPv6 address** — compiled into a real patch
 
 Built for the **[virtax holiday hackathon](https://virtax.dev/hackathon/)** (21 December 2026 – 2 January 2027, 23:59 CET). Targets **Virtax Roadmap Item `01 Easier to self-host → IPv6 for machines`**.
 
+**Demo video (≤ 3:00):** **[https://youtu.be/fddil2f07fE](https://youtu.be/fddil2f07fE)**
+
+![vx-ipv6 website hero — Real IPv6 for every Virtax machine](assets/screenshots/website-hero.png)
+
 Optional visual companion UI: `/` (overview & snapshot) · `/architecture` (design, maps, `End.DT46`, MTU math, SPDX) · `/proofs` (full `v0.1.26` matrix & judge commands) · `/workspace` (planner, tracer, firewall auditor, NDP/RA hex builder, patch map) · `/pitch` (8-slide deck) · `/api/health`.
 
 ## Table of contents
@@ -17,6 +21,7 @@ Optional visual companion UI: `/` (overview & snapshot) · `/architecture` (desi
 - [Design decisions & tradeoffs](#design-decisions--tradeoffs)
 - [Hackathon brief & what is new](#hackathon-brief--what-is-new)
 - [Proofs & links](#proofs--links)
+- [Verbatim live terminal proofs](#verbatim-live-terminal-proofs)
 - [Data model (eBPF maps & SRv6 SID layout)](#data-model-ebpf-maps--srv6-sid-layout)
 - [CLI & operator command reference](#cli--operator-command-reference)
 - [Prerequisites](#prerequisites)
@@ -146,12 +151,15 @@ Everything in this repository was built during the **Virtax Holiday Hackathon (2
 | Public repo + README (what it does, how to run, what is new) | This file + `docs/SPEC.md` + `docs/SUBMISSION.md` |
 | Built during hackathon | Net-new Rust workspace, Virtax patch modules, CLI, CI, and Next.js app |
 | Deep Virtax engineering | Maps directly onto `worker/ebpf`, `control/bin/src/network.rs`, and `machine/proto` |
-| Video ≤ 3 minutes | Shot list in [`docs/DEMO.md`](docs/DEMO.md) (2:45 target) |
+| **Video ≤ 3 minutes** | Uploaded live demo: **[https://youtu.be/fddil2f07fE](https://youtu.be/fddil2f07fE)** (shot guide in [`docs/DEMO.md`](docs/DEMO.md)) |
 | Honest claims | Explicit separation between locally verified checks and Linux KVM checks |
 
 ## Proofs & links
 
-Screenshots captured live from the running warm monochrome stone web app (`/` and `/workspace` — pitch deck/slides intentionally excluded).
+Demo video: **[https://youtu.be/fddil2f07fE](https://youtu.be/fddil2f07fE)** · Screenshots captured live from the running warm monochrome stone web app (`/` and `/workspace` — pitch deck/slides intentionally excluded).
+
+### Website Hero (`/`)
+![vx-ipv6 landing page hero](assets/screenshots/website-hero.png)
 
 ### Landing — Stock Virtax 0.1.23 vs. Live `at_the_ipv6_machine`
 | Stock Virtax `0.1.23` (`tentative`) | With `vx-ipv6` (Dual-Stack) |
@@ -193,7 +201,80 @@ Screenshots captured live from the running warm monochrome stone web app (`/` an
 | **OSS & Field Research** | [`docs/OSS_AND_FIELD_RESEARCH.md`](docs/OSS_AND_FIELD_RESEARCH.md) |
 | **Demo Script (2:45)** | [`docs/DEMO.md`](docs/DEMO.md) |
 | **KVM CI Probe** | [`.github/workflows/verify-kvm.yml`](.github/workflows/verify-kvm.yml) |
+| **Demo Video (≤ 3:00)** | **[https://youtu.be/fddil2f07fE](https://youtu.be/fddil2f07fE)** |
 | **Upstream Virtax / Roadmap / Hackathon** | [boxd-sh/virtax](https://github.com/boxd-sh/virtax) · [Roadmap](https://virtax.dev/roadmap/) · [Hackathon](https://virtax.dev/hackathon/) · [Submit](https://virtax.dev/hackathon/submit/) |
+
+## Verbatim live terminal proofs
+
+Exact outputs captured live against **`virtax-ipv6` (`10.50.219.155`)**, **`virtax-ipv6-w2` (`10.48.115.221`)**, Linux **`6.18.0-boxd6`**, and the local workspace (**30 December 2026**):
+
+### 1. Live `v0.1.26` Cluster Services, Binaries & Direct `SYS_bpf` Map Dump (`scripts/vx-ipv6-ctl.py`)
+```text
+active
+active
+active
+-rwxr-xr-x 1 root root 36M Dec 29 17:07 /usr/local/bin/virtax-control
+-rwxr-xr-x 1 root root 35M Dec 27 17:32 /usr/local/bin/virtax-control.stock
+-rwxr-xr-x 1 root root 67M Dec 29 10:07 /usr/local/bin/virtax-worker
+-rwxr-xr-x 1 root root 64M Dec 27 17:32 /usr/local/bin/virtax-worker.stock
+VX_EGRESS_CFG: 3 (rules)
+VX_REASONS:
+  [00] TOTAL_IPV6           73
+  [06] REPLY_RA             8
+  [07] REPLY_NA             0
+  [08] PASS_DAD_NS          16
+  [15] MSS_CLAMPED          0
+  [18] PASS_MLDV2           49
+VX_SRV6_STATS (PerCpuArray, cpus=4, summed):
+  [08] BYPASS           0
+  [09] ACCEPT           0
+taps-v6 (0): none
+```
+
+### 2. Six Pinned Companion Maps + Live `vx-ipv6` Selftest & Wire Verifier
+```text
+VX_EGRESS6
+VX_EGRESS_CFG
+VX_NODES6
+VX_REASONS
+VX_SRV6_STATS
+VX_SRV6_WAYS
+taps
+taps-v6
+
+PASS: vx-ipv6 selftest verified (cluster=fd7e:e758:bbfc::/48, mtu=1450)
+PASS: NA 32B decoded (type=136, R=1,S=1,O=1, opt2=8B, csum=0x0000)
+PASS: RA 88B decoded (type=134, A=1,L=0, opt5=MTU 1450, opt25=fe80::1, csum=0x0000)
+```
+
+### 3. Live Cross-VM Geneve IPv6 Directly on Real UDP/`6082` (`10.50.219.155` ↔ `10.48.115.221`)
+```text
+d35ba2097d4ae18ed67207ec86654ec5a1b05978d9e11ca2053800bd6e943e2a  /tmp/gen6082_blob
+PING fd1f:b15d:3ec4:6082::2 (fd1f:b15d:3ec4:6082::2) 56 data bytes
+4 packets transmitted, 4 received, 0% packet loss, time 3004ms
+rtt min/avg/max/mdev = 7.073/8.931/14.325/3.114 ms
+PING fd1f:b15d:3ec4:6082::2 (fd1f:b15d:3ec4:6082::2) 1402 data bytes
+2 packets transmitted, 2 received, 0% packet loss, time 1001ms
+rtt min/avg/max/mdev = 7.011/7.093/7.175/0.082 ms
+PING fd1f:b15d:3ec4:6082::2 (fd1f:b15d:3ec4:6082::2) 1403 data bytes
+ping6: local error: message too long, mtu: 1450
+d35ba2097d4ae18ed67207ec86654ec5a1b05978d9e11ca2053800bd6e943e2a  -
+10:43:54.119231 IP6 fd1f:b15d:3ec4:6082::1.49156 > fd1f:b15d:3ec4:6082::2.18080: Flags [S], seq 2957635254, win 65330, options [mss 1390,sackOK,TS val 2641266792 ecr 0,nop,wscale 10], length 0
+10:43:54.129952 IP6 fd1f:b15d:3ec4:6082::2.18080 > fd1f:b15d:3ec4:6082::1.49156: Flags [S.], seq 604505206, ack 2957635255, win 64766, options [mss 1390,sackOK,TS val 3265572620 ecr 2641266792,nop,wscale 10], length 0
+2 packets captured
+171 packets received by filter
+0 packets dropped by kernel
+```
+
+### 4. Kernel `vrf` Boundary (`6.18.0-boxd6`) & Local Rust/TS Test Totals
+```text
+modprobe: FATAL: Module vrf not found in directory /lib/modules/6.18.0-boxd6
+running 14 tests -> test result: ok. 14 passed; 0 failed
+running 4 tests  -> test result: ok. 4 passed; 0 failed
+web/src/lib/ipv6.test.ts -> # tests 7 / # pass 7 / # fail 0
+```
+
+*(Full logs: [`docs/PROD_WORKER_PROOF.md`](docs/PROD_WORKER_PROOF.md) incl. `41/41` kernel `BPF_PROG_TEST_RUN` & live **FRR `8.4.4` `bgpd`** EVPN Type 5 `attrlen 128` peering, and [`docs/SRV6_FABRIC_PROOF.md`](docs/SRV6_FABRIC_PROOF.md) incl. `40/40` v6 + `40/40` v4 active-active ECMP.)*
 
 ## Data model (eBPF maps & SRv6 SID layout)
 

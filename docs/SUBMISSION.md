@@ -7,7 +7,7 @@ Form URL: `https://virtax.dev/hackathon/submit/` (deadline: **2 January 2027, 23
 - **Team name:** *(enter exact name you registered with — max 60 chars)*
 - **Your email:** *(any registered team member email — max 120 chars)*
 - **Code:** `https://github.com/toufiqfarhan0/virtax-h` *(public, standalone repo with rebased `v0.1.26` patches)*
-- **Video:** `https://youtu.be/...` *(upload ≤ 3:00 screen recording following `docs/DEMO.md`)*
+- **Video:** `https://youtu.be/fddil2f07fE` *(uploaded demo video — ≤ 3:00)*
 - **Demo (optional):** *(leave empty or paste deployed URL)*
 - **What you built (40–3,000 chars — copy-ready):**
 
