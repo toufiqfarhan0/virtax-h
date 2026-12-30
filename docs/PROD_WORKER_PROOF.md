@@ -2,7 +2,7 @@
 
 Every output below was captured verbatim on **29 December 2026** against real patched **`boxd-sh/virtax` `v0.1.26` (`e16fa1628`)** builds on Linux `6.18.0-boxd6` (boxd `fra`).
 
-> **Why this matters:** `melchior0048` (`boxd.sh`, 29 Dec 2026) asked us *"to make it less like a prototype and more bullet proof and prod ready."* Both **`ctl-0` (`virtax-control`)** and **`worker-0` (`virtax-worker`)** now run `v0.1.26` (`8879778c328afbbf`, `RULES 5-14`), `wire::Reach` forwards `prefix_sid`, real external **FRRouting `bgpd 8.4.4`** accepted our EVPN Route Type 5 + RFC 9252 Attr `40` `UPDATE`, and real cross-VM Geneve ran directly on Virtax's **UDP/`6082`** with verbatim inner IPv6 TCP `options [mss 1390]`.
+> **Summary:** Both **`ctl-0` (`virtax-control`)** and **`worker-0` (`virtax-worker`)** run patched `v0.1.26` (`8879778c328afbbf`, `RULES 5-14`) with `.stock` backups and automatic rollback. `wire::Reach` forwards `prefix_sid`, real external **FRRouting `bgpd 8.4.4`** accepted our EVPN Route Type 5 + RFC 9252 Attr `40` `UPDATE`, and real cross-VM Geneve ran directly on Virtax's **UDP/`6082`** with verbatim inner IPv6 TCP `options [mss 1390]`.
 
 ## Summary of `v0.1.26` Verifications
 

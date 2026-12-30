@@ -1,10 +1,6 @@
 # SRv6 Active-Active Multi-Path Fabric, EVPN BGP & eBPF Proof (`vx-srv6-fabric`)
 
-Built directly in response to **`laurci`'s** (Virtax CTO / lead judge) live Discord feedback on 28 December 2026:
-
-> *"oh yeah! very useful to us / it's the type of thing we would do ourselves anyway / related to what i would like to see / check out srv6 / i would love to have multi-path fabric for the network / maybe even on top of the EVPN bgb announcer"*
-
-When asked whether to use a single **`End.DT46`** SID per tenant network or separate **`End.DT4` / `End.DT6`** SIDs, `laurci` replied (`16:39`): *"i have no idea / didn't dig into it myself yet"*.
+Extends Virtax's routed networking with SRv6 multi-path forwarding on top of its EVPN BGP announcer, evaluating a single **`End.DT46`** SID per tenant network versus separate **`End.DT4` / `End.DT6`** SIDs.
 
 ## Design Decision: `End.DT46` Default + `End.DT6` / `End.DX4` Fallback on `6.18.0-boxd6`
 

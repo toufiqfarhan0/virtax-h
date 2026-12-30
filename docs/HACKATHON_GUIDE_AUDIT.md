@@ -22,6 +22,6 @@ Audited against the local reference guide (`Hackathon-Starter-Pack-Complete-Guid
 
 ## Remaining User-Only Actions Before 2 Jan 2027, 23:59 CET
 
-1. **Optional:** connect a card on boxd if you want +25 credits (Melchior already bumped quota to `16 vCPU × 32 GiB RAM` on 28 Dec 2026).
+1. **Optional:** connect a card on boxd if you want +25 credits (org quota is `16 vCPU × 32 GiB RAM`).
 2. **Record ≤ 3:00 video** following `docs/DEMO.md` (1080p, clear mic, public or unlisted YouTube link tested in incognito).
 3. **Submit ≥ 2 hours before deadline** at `https://virtax.dev/hackathon/submit/` using the copy-ready text in `docs/SUBMISSION.md` (`≤ 3,000` chars).

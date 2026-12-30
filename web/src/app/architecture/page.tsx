@@ -237,7 +237,7 @@ export default function ArchitecturePage() {
         <section className="border-b border-[#DDD9CF] bg-[#F1EFEA]">
           <div className="mx-auto w-full max-w-[1280px] px-6 py-20 lg:px-10">
             <p className="font-mono text-[11.5px] uppercase tracking-[0.14em] text-[#5D626D]">
-              SRv6 Design Tradeoff · Responding to laurci
+              SRv6 Design Tradeoff · Endpoint Behavior
             </p>
             <h2 className="font-display mt-3 text-[clamp(26px,3.2vw,38px)] font-semibold tracking-[-0.03em] text-[#1E2024]">
               End.DT46 default, End.DT6 + End.DX4 live fallback.

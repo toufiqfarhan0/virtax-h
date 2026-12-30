@@ -57,7 +57,7 @@ IP6 fd1f:b15d:3ec4:6082::1.34334 > fd1f:b15d:3ec4:6082::2.18080: Flags [S], opti
     label: "SRv6 + FRR 8.4.4 BGP",
     file: "docs/PROD_WORKER_PROOF.md & docs/SRV6_FABRIC_PROOF.md",
     heading: "208 virtax-fabric + Reach.prefix_sid, FRR 8.4.4 EVPN peer, PerCpuArray BPF.",
-    note: "Built directly on laurci's feedback: real v0.1.26 fabric/ patch forwards prefix_sid into wire::Reach and peers live with FRRouting bgpd 8.4.4 over [::1]:1790, plus active-active 2-spine SRv6 ECMP (docs/SRV6_FABRIC_PROOF.md).",
+    note: "Real v0.1.26 fabric/ patch forwards prefix_sid into wire::Reach and peers live with FRRouting bgpd 8.4.4 over [::1]:1790, plus active-active 2-spine SRv6 ECMP (docs/SRV6_FABRIC_PROOF.md).",
     code: `# 1. Real boxd-sh/virtax v0.1.26 fabric/ EVPN BGP patch (27,541 B):
 cargo test -p virtax-fabric --lib -> ok. 208 passed; 0 failed; 4 ignored (26.30s)
   2-speaker TCP FSM asserts r.prefix_sid == Some(sid)

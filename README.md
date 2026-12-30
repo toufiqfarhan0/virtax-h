@@ -436,7 +436,7 @@ All results below come directly from local execution:
 
 ## SRv6 multi-path fabric & EVPN BGP (`vx-srv6-fabric`)
 
-Built directly from **`laurci`'s** live feedback on 28 Dec 2026 (*"check out srv6 / i would love to have multi-path fabric for the network / maybe even on top of the EVPN bgb announcer"*):
+Built to extend Virtax's routed networking with SRv6 multi-path forwarding on top of its EVPN BGP announcer:
 
 - **Design recommendation — `End.DT46` default + `End.DT6`/`End.DX4` fallback:** `crates/vx-srv6-fabric/src/sid.rs` allocates deterministic 128-bit SIDs (48b cluster block / 16b worker / 8b behavior / 24b VNI / 32b arg) with verified IANA codes (`End.X=5`, `End.DT6=18`, `End.DT4=19`, `End.DT46=20`). On `6.18.0-boxd6`, `CONFIG_NET_VRF` is absent (`ip link add ... type vrf` fails), so our live dual-stack lab ran **`End.DT6 table 254`** + **`End.DX4 nh4`**.
 - **Exact MTU/MSS match:** RFC 8754 2-SID SRH over a `1500 B` underlay gives `1500 − 40 − 8 − 32 = 1420 B` inner MTU → **`1360 B` IPv6 TCP MSS**, matching Virtax's existing `1360` public-port ingress default.
