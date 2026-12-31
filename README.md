@@ -4,7 +4,7 @@ Every Virtax microVM gets a real **IPv6 address** — compiled into a real patch
 
 Built for the **[virtax holiday hackathon](https://virtax.dev/hackathon/)** (21 December 2026 – 2 January 2027, 23:59 CET). Targets **Virtax Roadmap Item `01 Easier to self-host → IPv6 for machines`**.
 
-**Demo video (≤ 3:00):** **[https://youtu.be/RTIIO9gGBQg](https://youtu.be/RTIIO9gGBQg)**
+**Launch video (X):** **[https://x.com/velnoxvwwd/status/2138657387091488881](https://x.com/velnoxvwwd/status/2138657387091488881)** · **Live walkthrough video (YouTube, ≤ 3:00):** **[https://youtu.be/RTIIO9gGBQg](https://youtu.be/RTIIO9gGBQg)**
 
 ![vx-ipv6 website hero — Real IPv6 for every Virtax machine](assets/screenshots/website-hero.png)
 
@@ -151,12 +151,12 @@ Everything in this repository was built during the **Virtax Holiday Hackathon (2
 | Public repo + README (what it does, how to run, what is new) | This file + `docs/SPEC.md` + `docs/SUBMISSION.md` |
 | Built during hackathon | Net-new Rust workspace, Virtax patch modules, CLI, CI, and Next.js app |
 | Deep Virtax engineering | Maps directly onto `worker/ebpf`, `control/bin/src/network.rs`, and `machine/proto` |
-| **Video ≤ 3 minutes** | Uploaded live demo: **[https://youtu.be/RTIIO9gGBQg](https://youtu.be/RTIIO9gGBQg)** (shot guide in [`docs/DEMO.md`](docs/DEMO.md)) |
+| **Video ≤ 3 minutes** | Live walkthrough video (YouTube): **[https://youtu.be/RTIIO9gGBQg](https://youtu.be/RTIIO9gGBQg)** · Launch video (X): **[https://x.com/velnoxvwwd/status/2138657387091488881](https://x.com/velnoxvwwd/status/2138657387091488881)** (shot guide in [`docs/DEMO.md`](docs/DEMO.md)) |
 | Honest claims | Explicit separation between locally verified checks and Linux KVM checks |
 
 ## Proofs & links
 
-Demo video: **[https://youtu.be/RTIIO9gGBQg](https://youtu.be/RTIIO9gGBQg)** · Screenshots captured live from the running warm monochrome stone web app (`/` and `/workspace` — pitch deck/slides intentionally excluded).
+Launch video (X): **[https://x.com/velnoxvwwd/status/2138657387091488881](https://x.com/velnoxvwwd/status/2138657387091488881)** · Live walkthrough video (YouTube): **[https://youtu.be/RTIIO9gGBQg](https://youtu.be/RTIIO9gGBQg)** · Screenshots captured live from the running warm monochrome stone web app (`/` and `/workspace` — pitch deck/slides intentionally excluded).
 
 ### Website Hero (`/`)
 ![vx-ipv6 landing page hero](assets/screenshots/website-hero.png)
@@ -201,7 +201,8 @@ Demo video: **[https://youtu.be/RTIIO9gGBQg](https://youtu.be/RTIIO9gGBQg)** · 
 | **OSS & Field Research** | [`docs/OSS_AND_FIELD_RESEARCH.md`](docs/OSS_AND_FIELD_RESEARCH.md) |
 | **Demo Script (2:45)** | [`docs/DEMO.md`](docs/DEMO.md) |
 | **KVM CI Probe** | [`.github/workflows/verify-kvm.yml`](.github/workflows/verify-kvm.yml) |
-| **Demo Video (≤ 3:00)** | **[https://youtu.be/RTIIO9gGBQg](https://youtu.be/RTIIO9gGBQg)** |
+| **Launch Video (X)** | **[https://x.com/velnoxvwwd/status/2138657387091488881](https://x.com/velnoxvwwd/status/2138657387091488881)** |
+| **Live Walkthrough Video (YouTube, ≤ 3:00)** | **[https://youtu.be/RTIIO9gGBQg](https://youtu.be/RTIIO9gGBQg)** |
 | **Upstream Virtax / Roadmap / Hackathon** | [boxd-sh/virtax](https://github.com/boxd-sh/virtax) · [Roadmap](https://virtax.dev/roadmap/) · [Hackathon](https://virtax.dev/hackathon/) · [Submit](https://virtax.dev/hackathon/submit/) |
 
 ## Verbatim live terminal proofs
