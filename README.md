@@ -4,7 +4,7 @@ Every Virtax microVM gets a real **IPv6 address** — compiled into a real patch
 
 Built for the **[virtax holiday hackathon](https://virtax.dev/hackathon/)** (21 December 2026 – 2 January 2027, 23:59 CET). Targets **Virtax Roadmap Item `01 Easier to self-host → IPv6 for machines`**.
 
-**Launch video (X):** **[https://x.com/velnoxvwwd/status/2138657387091488881](https://x.com/velnoxvwwd/status/2138657387091488881)** · **Live walkthrough video (YouTube, ≤ 3:00):** **[https://youtu.be/RTIIO9gGBQg](https://youtu.be/RTIIO9gGBQg)**
+**Launch video (X):** **[https://x.com/velnoxvwwd/status/2138657387091488881](https://x.com/velnoxvwwd/status/2138657387091488881)** · **Live walkthrough video (YouTube, ≤ 3:00):** **[https://youtu.be/RTIIO9gGBQg](https://youtu.be/RTIIO9gGBQg)** · **Live app:** **[https://vx-ipv6.vercel.app](https://vx-ipv6.vercel.app)** · **Proofs:** **[/proofs](https://vx-ipv6.vercel.app/proofs)** · **Architecture:** **[/architecture](https://vx-ipv6.vercel.app/architecture)** · **Pitch:** **[/pitch](https://vx-ipv6.vercel.app/pitch)**
 
 ![vx-ipv6 website hero — Real IPv6 for every Virtax machine](assets/screenshots/website-hero.png)
 
@@ -12,18 +12,31 @@ Optional visual companion UI: `/` (overview & snapshot) · `/architecture` (desi
 
 ## Table of contents
 
-- [Judge it in 60 seconds](#judge-it-in-60-seconds)
+- [Important links](#important-links)
+- [Built with](#built-with)
+- [Judge verification](#judge-verification)
+  - [Judge it in 30 seconds](#judge-it-in-30-seconds)
+  - [Judge it in 60 seconds](#judge-it-in-60-seconds)
+  - [The failure `vx-ipv6` catches](#the-failure-vx-ipv6-catches)
 - [What it is](#what-it-is)
 - [Before vs. after](#before-vs-after)
 - [Who it is for](#who-it-is-for)
 - [Success criteria & pass/fail matrix](#success-criteria--passfail-matrix)
-- [Architecture](#architecture)
+- [How it works](#how-it-works)
+  - [In plain English, end to end](#in-plain-english-end-to-end)
+  - [Architecture](#architecture)
+  - [Packet check order inside `at_the_ipv6_machine`](#packet-check-order-inside-at_the_ipv6_machine)
+  - [Why a separate `TCX Order::First` program](#why-a-separate-tcx-orderfirst-program)
+  - [Why a separate `taps-v6/` pin directory](#why-a-separate-taps-v6-pin-directory)
+  - [Why direct `SYS_bpf` instead of `bpftool`](#why-direct-sys_bpf-instead-of-bpftool)
+  - [What happens on drops, failures, and restarts](#what-happens-on-drops-failures-and-restarts)
 - [Design decisions & tradeoffs](#design-decisions--tradeoffs)
 - [Hackathon brief & what is new](#hackathon-brief--what-is-new)
 - [Proofs & links](#proofs--links)
 - [Verbatim live terminal proofs](#verbatim-live-terminal-proofs)
 - [Data model (eBPF maps & SRv6 SID layout)](#data-model-ebpf-maps--srv6-sid-layout)
 - [CLI & operator command reference](#cli--operator-command-reference)
+- [Subsystem deep dive](#subsystem-deep-dive)
 - [Prerequisites](#prerequisites)
 - [Quick start](#quick-start)
 - [Verified checks & exact output](#verified-checks--exact-output)
@@ -31,15 +44,72 @@ Optional visual companion UI: `/` (overview & snapshot) · `/architecture` (desi
 - [Measured kernel security matrix (`BPF_PROG_TEST_RUN`)](#measured-kernel-security-matrix-bpf_prog_test_run)
 - [Alignment with Virtax internals & `origin/main` (28 Dec 2026)](#alignment-with-virtax-internals--originmain-28-dec-2026)
 - [Reproducibility & cleanup check](#reproducibility--cleanup-check)
+- [Troubleshooting & FAQ](#troubleshooting--faq)
 - [Honesty: limitations](#honesty-limitations)
 - [Upstream Virtax integration map](#upstream-virtax-integration-map)
-- [Workspace UI](#workspace-ui)
+- [Workspace UI & HTTP API](#workspace-ui--http-api)
+- [Optional Vercel deployment](#optional-vercel-deployment)
 - [Configuration](#configuration)
 - [Repository layout](#repository-layout)
 - [Earlier work](#earlier-work)
 - [License](#license)
 
-## Judge it in 60 seconds
+## Important links
+
+| Resource | Link |
+| --- | --- |
+| **Launch Video (X)** | **[https://x.com/velnoxvwwd/status/2138657387091488881](https://x.com/velnoxvwwd/status/2138657387091488881)** |
+| **Live Walkthrough Video (YouTube, ≤ 3:00)** | **[https://youtu.be/RTIIO9gGBQg](https://youtu.be/RTIIO9gGBQg)** |
+| **Live Web App** | **[https://vx-ipv6.vercel.app](https://vx-ipv6.vercel.app)** |
+| **Architecture Page** | **[https://vx-ipv6.vercel.app/architecture](https://vx-ipv6.vercel.app/architecture)** |
+| **Proofs & Live Run Playbook** | **[https://vx-ipv6.vercel.app/proofs](https://vx-ipv6.vercel.app/proofs)** |
+| **Interactive Workspace** | **[https://vx-ipv6.vercel.app/workspace](https://vx-ipv6.vercel.app/workspace)** |
+| **Pitch Deck (8 slides)** | **[https://vx-ipv6.vercel.app/pitch](https://vx-ipv6.vercel.app/pitch)** |
+| **API Health** | **[https://vx-ipv6.vercel.app/api/health](https://vx-ipv6.vercel.app/api/health)** |
+| **Production Worker Proof (`v0.1.26`)** | [`docs/PROD_WORKER_PROOF.md`](docs/PROD_WORKER_PROOF.md) |
+| **SRv6 ECMP & EVPN Proof** | [`docs/SRV6_FABRIC_PROOF.md`](docs/SRV6_FABRIC_PROOF.md) |
+| **Submission Copy** | [`docs/SUBMISSION.md`](docs/SUBMISSION.md) |
+| **Upstream Virtax / Hackathon** | [boxd-sh/virtax](https://github.com/boxd-sh/virtax) · [Roadmap](https://virtax.dev/roadmap/) · [Hackathon](https://virtax.dev/hackathon/) |
+
+## Built with
+
+| Component | Purpose in `vx-ipv6` |
+| --- | --- |
+| **Rust** (`1.80+`, workspace) | `vx-ipv6-core` (deterministic RFC 4193/4861/4862/4443 engine), `vx-ipv6-cli`, and `vx-srv6-fabric` (RFC 8986/8754/9252). |
+| **Aya / Linux eBPF (`TCX`)** | `at_the_ipv6_machine` (`Order::First`, inline NDP/SLAAC + MSS 1390 + 128-bit egress) and `at_the_srv6_fabric` (`PerCpuArray` counters). |
+| **`boxd-sh/virtax` `v0.1.26`** | Patched live `virtax-worker` (`67 MB`) and `virtax-control` `ctl-0` (`36 MB`) running build `8879778c328afbbf` (`RULES 5-14`). |
+| **Geneve (UDP/`6082`)** | Cross-VM routed encapsulation verified at exact MTU `1450` (`1402 B` pass / `1403 B` fail, `options [mss 1390]`). |
+| **FRRouting `bgpd 8.4.4`** | Real external BGP peer over `[::1]:1790` verifying EVPN Route Type 5 (`attrlen 128`, `best #1`, clean withdraw & `Cease`). |
+| **Python 3 (`ctypes` / `SYS_bpf`)** | `scripts/vx-ipv6-ctl.py` (direct kernel map CLI, zero `bpftool`) and `tests/interop/verify_ndp_frames.py` (wire verifier). |
+| **Bash & PowerShell** | `scripts/install-worker-ipv6.sh` (`.stock` backup + auto-rollback), live E2E suites, and `scripts/verify-all.ps1`. |
+| **Next.js 15 + TypeScript** | Optional companion web UI (`/`, `/architecture`, `/proofs`, `/workspace`, `/pitch`, `/api/health`) sharing exact TS parity (`7/7`). |
+| **Vercel** | Production hosting for the companion web app (`https://vx-ipv6.vercel.app`, Root Dir `web`, zero secrets). |
+
+## Judge verification
+
+Everything below links straight to verbatim receipts captured on Linux `6.18.0-boxd6` and the local test workspace. No mock metrics, no skipped assertions hidden behind green badges.
+
+### Judge it in 30 seconds
+
+Four numbers, all reproducible from this repository:
+
+| Number | What it proves |
+| --- | --- |
+| **`67 MB` / `36 MB`** | Real swapped **`v0.1.26`** `virtax-worker` (`worker-0`) and `virtax-control` (`ctl-0`) binaries running live with `.stock` backups & auto-rollback. |
+| **`41 / 41`** | Linux `6.18.0-boxd6` kernel **`BPF_PROG_TEST_RUN`** checks passing (`28/28` IPv6 tap + `13/13` SRv6 `PerCpuArray`). |
+| **`208 / 208`** | `virtax-fabric` unit + TCP FSM tests passing (`Reach.prefix_sid == Some(sid)`) plus live external **FRR `8.4.4` `bgpd`** EVPN peering (`attrlen 128`, `best #1`). |
+| **`0% loss`** | Cross-VM Geneve IPv6 directly on **UDP/`6082`** (`1402 B` ok / `1403 B` fail, `133,210 B` `curl -6` SHA-256 match, inner **`mss 1390`** pcap) + 6-netns SRv6 ECMP failover. |
+
+Fastest offline check (zero KVM, zero credits, <15 seconds):
+
+```bash
+cargo test --workspace
+cargo run --quiet --bin vx-ipv6 -- selftest
+python3 tests/interop/verify_ndp_frames.py virtax-prod-eu
+npm --prefix web test
+```
+
+### Judge it in 60 seconds
 
 Built for busy reviewers scanning hundreds of submissions — every headline number links straight to its verbatim receipt:
 
@@ -51,6 +121,33 @@ Built for busy reviewers scanning hundreds of submissions — every headline num
 | **Cross-VM Geneve & BGP interop?** | Real two-VM **Geneve UDP/`6082`** (`ping6` `0%` loss, MTU `1402`/`1403` cliff, `133,210 B` `curl -6` SHA-256, **`mss 1390`** pcap) · **`208`** `virtax-fabric` tests + live external **FRR `8.4.4` `bgpd`** (`attrlen 128`, `best #1`). | [`docs/PROD_WORKER_PROOF.md`](docs/PROD_WORKER_PROOF.md) · [`docs/SRV6_FABRIC_PROOF.md`](docs/SRV6_FABRIC_PROOF.md) |
 | **What stays outside our repo?** | `ingress-0` remains stock `0.1.23` (cluster rules held at `12`); `6.18.0-boxd6` omits `CONFIG_NET_VRF` (lab ran `End.DT6` + `End.DX4`); FRR `8.4.4` CLI omits Attr `40` display; no physical ToR switch ASIC. | [Honesty: limitations](#honesty-limitations) |
 | **Where to look first?** | 1. [`docs/PROD_WORKER_PROOF.md`](docs/PROD_WORKER_PROOF.md) · 2. [`patches/virtax-worker-ebpf-ipv6.patch`](patches/virtax-worker-ebpf-ipv6.patch) + [`patches/virtax-fabric-srv6.patch`](patches/virtax-fabric-srv6.patch) · 3. [`scripts/vx-ipv6-ctl.py`](scripts/vx-ipv6-ctl.py) · 4. `/proofs` (copy-paste playbook). | [Proofs & links](#proofs--links) |
+
+### The failure `vx-ipv6` catches
+
+Verbatim comparison captured on `boxd-sh/virtax` (`v0.1.26` source assertion + stock `0.1.23` guest boot vs. our swapped `v0.1.26` `virtax-worker`):
+
+```text
+STOCK — IPv6 dropped at tap (worker/network/tests/programs.rs:812 in v0.1.26)
+
+  812:fn ipv6_is_dropped() {
+  813-    let mut kernel = Kernel::new();
+  814-    let run = kernel.sent_by_the_machine(&frame(
+
+  Guest eth0 boots stuck with no global prefix and no default route:
+    inet6 fe80::aff:fe40:2/64 scope link tentative
+```
+
+```text
+WITH vx-ipv6 — native dual-stack boot on patched v0.1.26 virtax-worker (zero custom loader)
+
+  M1=mch_9f1f70a7d940b9a0a19c
+  6: eth0: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1450 qdisc pfifo_fast qlen 1000
+      link/ether 02:00:0a:40:00:02 brd ff:ff:ff:ff:ff:ff
+      inet 10.64.0.2/32 scope global eth0
+      inet6 fd1f:b15d:3ec4:4000:0:aff:fe40:2/64 scope global dynamic flags 100
+      inet6 fe80::aff:fe40:2/64 scope link
+  default via fe80::1 dev eth0  metric 1024  expires 0sec
+```
 
 ## What it is
 
@@ -101,7 +198,20 @@ Today, `boxd-sh/virtax` (live-captured on `v0.1.23`, re-verified against **`v0.1
 | **C7** | SRv6 active-active multi-path ECMP + failover | Sticky hashing across 2 spines + `0%` loss on spine failure | BPF `way0=31/way1=33` (`way0_delta=0/way1_delta=20`); 6-netns `40/40` v6 + `40/40` v4 | **PASS** |
 | **C8** | Cross-language deterministic parity | Rust, Python, and TypeScript agree byte-for-byte | `18/18` Rust, `4/4` standalone `rustc`, Python RFC verifier OK, `7/7` TS parity | **PASS** |
 
-## Architecture
+## How it works
+
+### In plain English, end to end
+
+1. **Deterministic addressing (`addr.rs`)** — hashes the cluster seed into an RFC 4193 `/48` ULA, allocates a `/64` per tenant network, derives each microVM's EUI-64 `/128`, `fe80::` link-local, and RFC 4291 solicited-node multicast (`ff02::1:ffXX:XXXX` / `33:33:ff:XX:XX:XX`) with no DHCPv6 lease state.
+2. **Tap attachment (`worker/network/src/network.rs`)** — when `virtax-worker` creates a microVM tap, it attaches `at_the_ipv6_machine` at `TCX ingress Order::First` and pins the link under `/sys/fs/bpf/virtax-net/taps-v6/`.
+3. **Zero-cost IPv4 bypass** — any frame whose EtherType is not `0x86dd` (IPv4, ARP) returns `TCX_NEXT(-1)` in **`72 ns/pkt`** so Virtax's existing `at_the_machine` classifier runs untouched.
+4. **Inline DAD, SLAAC & NDP (`ndp_aya.rs`)** — the guest sends `NS` (`::`) for DAD and `RS` (`ff02::2`) for SLAAC. `at_the_ipv6_machine` answers `RS` with an **`88 B` RA** (`A=1, L=0`, MTU `1450`, RDNSS `fe80::1`) in **`1.76 µs`** and gateway `NS` with a **`32 B` NA** (`R=1, S=1, O=1`) in **`1.99 µs`** — checksums folded to `0x0000`.
+5. **MTU `1450` & TCP MSS clamping** — Geneve UDP/`6082` consumes `50 B` of a `1500 B` underlay. ICMPv6 Type 2 Packet Too Big passes straight through, and outbound TCP `SYN` MSS clamps to **`1390`** (`1450 − 40 − 20`) for both odd and even option offsets.
+6. **Fail-closed isolation & egress** — spoofed MAC/IP, rogue RA/Redirect/`R=1` NA, fragment headers, gateway SSH (`:22`), and cluster node prefixes (`VX_NODES6`) drop in **`87–284 ns/pkt`**. External egress checks `VX_EGRESS_CFG` + `VX_EGRESS6` (`MOST_RULES = 32`), dropping by default when unset or `none`.
+7. **SRv6 multi-path & EVPN BGP (`vx-srv6-fabric` + `fabric/`)** — `at_the_srv6_fabric` selects active spines via flow-sticky ECMP hashing with `PerCpuArray` counters (`way0=31 / way1=33`, `0/20` failover); `patches/virtax-fabric-srv6.patch` carries RFC 9252 Attribute `40` into `wire::Reach` and peers live with FRRouting `8.4.4`.
+8. **Safe swap, restart & cleanup** — `scripts/install-worker-ipv6.sh` backs up `.stock` binaries and auto-rolls back on health failure; `systemctl restart virtax-worker.service` preserves `taps-v6/`; `untap()` unpins links so churn leaves `0` leaks.
+
+### Architecture
 
 ```mermaid
 flowchart TD
@@ -129,6 +239,39 @@ sequenceDiagram
     VM->>EBPF: Outbound TCP SYN (MSS 1440)
     EBPF->>EBPF: Clamp MSS to 1390 & check 128-bit egress rules
 ```
+
+### Packet check order inside `at_the_ipv6_machine`
+
+| Stage | Match | Action / Reason Counter |
+| --- | --- | --- |
+| `0` | Non-`0x86dd` EtherType (`IPv4`, `ARP`) | `TCX_NEXT(-1)` (`72 ns`, zero regression) |
+| `1` | Truncated header / Fragment / unknown ext hdr | `TC_ACT_SHOT` (`DROP_MALFORMED` / `DROP_EXT_HDR`) |
+| `2` | Source MAC mismatch / spoofed source IPv6 | `TC_ACT_SHOT` (`::` allowed strictly for DAD NS, RS, HBH MLDv2 `ff02::16`) |
+| `3` | Guest `RS` (`ff02::2`) or gateway `NS` | Inline `TC_ACT_REDIRECT`: `88 B` RA (`REPLY_RA`) / `32 B` NA (`REPLY_NA`) |
+| `4` | Rogue RA (`134`), Redirect (`137`), `R=1` NA, unauthorized MC | `TC_ACT_SHOT` (`DROP_ROGUE_ICMP` / `DROP_MULTICAST`) |
+| `5` | Gateway `fe80::1` or tenant `::1` | Allow DNS `:53` + ICMPv6 Echo; drop SSH `:22` / other (`DROP_GW_PORT`) |
+| `6` | Cluster node prefix (`VX_NODES6`) | `TC_ACT_SHOT` (`DROP_NODE_GUARD`) |
+| `7` | ICMPv6 Type 2 PTB / TCP `SYN` MSS > `1390` | Pass Type 2 (`PASS_PMTUD`); clamp odd/even MSS → `1390` (`MSS_CLAMPED`) |
+| `8` | External destination (`VX_EGRESS_CFG` + `VX_EGRESS6`) | `0=unset` / `1=none` drop; `2=everything` allow; `3=rules` first-match (`MOST_RULES = 32`) |
+
+### Why a separate `TCX Order::First` program
+
+`boxd-sh/virtax`'s existing `at_the_machine` classifier already consumes **`464 / 512` eBPF stack bytes**. Adding IPv6 header parsing, inline ICMPv6 RA/NA frame synthesis, even/odd TCP option MSS clamping, and 128-bit egress matching inside the same function hits verifier stack limits. Attaching `at_the_ipv6_machine` at `TCX ingress Order::First` keeps both programs cleanly under Linux `6.18.0-boxd6` verifier limits and hands IPv4/ARP back in `72 ns`.
+
+### Why a separate `taps-v6/` pin directory
+
+On restart, `virtax-worker`'s `take_the_taps()` scans `/sys/fs/bpf/virtax-net/taps/` to recover existing IPv4 tap programs. Mixing IPv6 link pins into `taps/` causes restart recovery to misidentify them as `at_the_machine` links. Isolating IPv6 pins in **`taps-v6/`** keeps `systemctl restart virtax-worker.service` non-destructive while `untap()` unpins both directories on delete.
+
+### Why direct `SYS_bpf` instead of `bpftool`
+
+Custom cloud kernels like `6.18.0-boxd6` do not ship a matching `linux-tools` `bpftool` binary. [`scripts/vx-ipv6-ctl.py`](scripts/vx-ipv6-ctl.py) calls Linux `SYS_bpf` (`321` on x86-64 / `280` on arm64) directly via Python `ctypes` with strict CIDR/slot validation — managing all 6 pinned maps (including per-CPU summing for `VX_SRV6_STATS`) with zero extra packages.
+
+### What happens on drops, failures, and restarts
+
+- **Bad/unconfigured egress:** `EGRESS_UNSET` (`0`) and `EGRESS_NONE` (`1`) fail closed and drop outbound IPv6 packets immediately.
+- **Malformed SRv6 SRH:** `at_the_srv6_fabric` checks `routing_type == 4`, even `hdr_ext_len`, `MAX_SIDS`, `segments_left <= last_entry`, and **`last_entry = 255` overflow** — dropping in `72–78 ns` with `DROP_BAD_SRH` incremented per-CPU.
+- **Spine failure:** deactivating a spine in `VX_SRV6_WAYS` immediately shifts flows to remaining active spines (`way0_delta=0, way1_delta=20`, `0%` loss in the 6-netns lab); when all ways are inactive, packets drop cleanly (`DROP_NO_WAY`, `77 ns`).
+- **Failed worker swap:** `scripts/install-worker-ipv6.sh` restores `/usr/local/bin/virtax-worker.stock`, restarts the service, and verifies `VIRTAX_CONFIG` healthy automatically if any post-install check fails.
 
 ## Design decisions & tradeoffs
 
@@ -275,6 +418,21 @@ running 4 tests  -> test result: ok. 4 passed; 0 failed
 web/src/lib/ipv6.test.ts -> # tests 7 / # pass 7 / # fail 0
 ```
 
+### 5. `at_the_srv6_fabric` (`13/13`, `PerCpuArray`) & External FRR `8.4.4` EVPN Peering
+```text
+PASS [05] ecmp_64_flows_hit_both_spines              way0=31 way1=33
+PASS [10] drop_srh_last_entry_255_overflow           rc=2 75 ns/pkt
+PASS [12] in_kernel_failover_to_spine_b              way0_delta=0 way1_delta=20
+ALL 13/13 SRv6 BPF_PROG_TEST_RUN ASSERTIONS PASSED!
+
+FRR bgpd.log (AS 65012 <-> virtax-fabric AS 65201 over [::1]:1790):
+  rcvd UPDATE wlen 0 attrlen 128 alen 0
+  rcvd RD 10.255.0.201:1 [5]:[0]:[24]:[10.64.0.0] label 100 l2vpn evpn
+  rcvd UPDATE about RD 10.255.0.201:1 [5]:[0]:[24]:[10.64.0.0] label 100 l2vpn evpn -- withdrawn
+  %NOTIFICATION: received from neighbor ::1 6/2 (Cease/Administrative Shutdown) 0 bytes
+FRR_PEER_DONE_OK
+```
+
 *(Full logs: [`docs/PROD_WORKER_PROOF.md`](docs/PROD_WORKER_PROOF.md) incl. `41/41` kernel `BPF_PROG_TEST_RUN` & live **FRR `8.4.4` `bgpd`** EVPN Type 5 `attrlen 128` peering, and [`docs/SRV6_FABRIC_PROOF.md`](docs/SRV6_FABRIC_PROOF.md) incl. `40/40` v6 + `40/40` v4 active-active ECMP.)*
 
 ## Data model (eBPF maps & SRv6 SID layout)
@@ -336,6 +494,27 @@ Verified IANA RFC 8986 endpoint behavior code points: `End.X = 5`, `End.DT6 = 18
 | --- | --- |
 | `sudo bash scripts/install-worker-ipv6.sh <bin>` | Saves `/usr/local/bin/virtax-worker.stock`, installs `<bin>`, verifies service + all 6 pinned maps + `taps-v6/`, auto-rolls back on failure |
 | `sudo bash scripts/install-worker-ipv6.sh --rollback` | Stops service, restores `.stock` binary, restarts, waits for `VIRTAX_CONFIG` healthy |
+
+## Subsystem deep dive
+
+| Path | Role | Key exports / behavior |
+| --- | --- | --- |
+| [`crates/vx-ipv6-core/src/addr.rs`](crates/vx-ipv6-core/src/addr.rs) | Deterministic addressing | `cluster_prefix_from_seed`, `network_prefix`, `deterministic_mac`, `eui64_interface_id`, `machine_address`, `link_local_for_mac`, `solicited_node_multicast` |
+| [`crates/vx-ipv6-core/src/ndp.rs`](crates/vx-ipv6-core/src/ndp.rs) | NDP / SLAAC / MSS | `build_neighbor_advertisement` (`32 B`), `build_router_advertisement` (`88 B`, `A=1,L=0`, MTU `1450`, RDNSS `fe80::1`), `clamp_ipv6_tcp_mss` (`1390`) |
+| [`crates/vx-ipv6-core/src/egress.rs`](crates/vx-ipv6-core/src/egress.rs) | Fail-closed policy | `Egress`, `Rule` (`MAX_RULES = 32`), `allows`, `EgressVerdict` |
+| [`crates/vx-ipv6-core/src/packet.rs`](crates/vx-ipv6-core/src/packet.rs) | Tap simulator | `evaluate_tap_packet`, `Decision`, `DropReason`, `TraceStep` |
+| [`crates/vx-ipv6-cli/src/main.rs`](crates/vx-ipv6-cli/src/main.rs) | Offline CLI | `plan`, `ndp`, `trace`, `selftest` |
+| [`crates/vx-srv6-fabric/src/`](crates/vx-srv6-fabric/src/) | SRv6 + EVPN crate | `sid.rs` (IANA RFC 8986), `srh.rs` (RFC 8754 `1420 B`/`1360 B`), `evpn_bgp.rs` (RFC 9252 Attr `40`), `ecmp.rs` (`MOST_WAYS = 8`) |
+| [`patches/worker/ebpf/src/ndp_aya.rs`](patches/worker/ebpf/src/ndp_aya.rs) | Live eBPF IPv6 program | `at_the_ipv6_machine` (`TCX ingress Order::First`, 4 pinned IPv6 maps) |
+| [`patches/worker/ebpf/src/srv6_fabric.rs`](patches/worker/ebpf/src/srv6_fabric.rs) | Live eBPF SRv6 program | `at_the_srv6_fabric` (`VX_SRV6_WAYS` + `PerCpuArray` `VX_SRV6_STATS`) |
+| [`patches/virtax-fabric-srv6.patch`](patches/virtax-fabric-srv6.patch) | `fabric/` EVPN BGP diff | `27,541 B` diff forwarding `prefix_sid` into `wire::Reach` (`208` tests + FRR `8.4.4`) |
+| [`tests/bpf_test_run/src/main.rs`](tests/bpf_test_run/src/main.rs) | Kernel IPv6 test runner | `28/28` Linux `BPF_PROG_TEST_RUN` assertions + latency timings |
+| [`tests/bpf_srv6_test_run/src/main.rs`](tests/bpf_srv6_test_run/src/main.rs) | Kernel SRv6 test runner | `13/13` Linux `BPF_PROG_TEST_RUN` assertions incl. failover & overflow guard |
+| [`tests/interop/verify_ndp_frames.py`](tests/interop/verify_ndp_frames.py) | Independent verifier | Decodes CLI hex frames in stdlib Python, checks `csum=0x0000` |
+| [`tests/live/verify_prod_worker_e2e.sh`](tests/live/verify_prod_worker_e2e.sh) | 7-step native E2E | `vx machine create`, restart survival, point-fork re-key, 3-VM churn, cleanup |
+| [`tests/live/verify_srv6_multipath.sh`](tests/live/verify_srv6_multipath.sh) | 6-netns ECMP lab | `40/40` IPv6 `End.DT6` + `40/40` IPv4 `End.DX4` active-active failover |
+| [`scripts/install-worker-ipv6.sh`](scripts/install-worker-ipv6.sh) | Production swapper | `.stock` backup, map/pin checks, automatic rollback |
+| [`scripts/vx-ipv6-ctl.py`](scripts/vx-ipv6-ctl.py) | Direct `SYS_bpf` CLI | `status`, `egress`, `add-rule`, `clear-rule`, `add-node`, `clear-node` |
 
 ## Prerequisites
 
@@ -485,6 +664,17 @@ Every live test cleans up after itself and leaves the host healthy:
 - **FRR `8.4.4` peering test:** auto-start disabled; temporary FRR config directory cleaned after `FRR3_DONE=0`.
 - **Live cluster host (`virtax-ipv6`, boxd `fra`):** kept running and clean through **8 Jan 2027** (`virtax-control`, `virtax-worker`, `virtax-ingress` all `active`, `.stock` backups preserved, stale `/tmp/virtax-0126/target` build cache cleared → `2.7Gi / 15Gi` RAM used, `/tmp` `15%`).
 
+## Troubleshooting & FAQ
+
+| Symptom / Question | Cause & Fix |
+| --- | --- |
+| **`Error: There already exists an externally controlled device on this destination port.`** | Virtax's `virtax-net-tun` still holds UDP/`6082` after `systemctl stop virtax-worker.service`. Delete `virtax-net-tun` before creating a temporary `vx-gen6` peer, then delete `vx-gen6` and restart `virtax-worker.service` right after capture. |
+| **`modprobe: FATAL: Module vrf not found`** | Boxd's `6.18.0-boxd6` host kernel omits `CONFIG_NET_VRF`. Live `End.DT46` needs kernel VRF support; our 6-netns lab uses `End.DT6 table 254` + `End.DX4 nh4` natively instead. |
+| **`bpftool: command not found` on `6.18.0-boxd6`** | No matching `linux-tools` package exists for this custom kernel. Use `sudo python3 scripts/vx-ipv6-ctl.py status`, which calls Linux `SYS_bpf` directly via `ctypes`. |
+| **Why does `virtax` hold cluster rules at `12` instead of `14`?** | `ctl-0` and `worker-0` run `v0.1.26` (`RULES 5-14`), while `ingress-0` remains stock `0.1.23`. Virtax safely defers raising cluster rules until every node reports `14`. |
+| **Why did FRR `8.4.4` reject `127.0.0.1:1790` with `2/7 Unsupported Capability`?** | Over IPv4 transport, FRR `8.4.4` did not advertise RFC 8950 Extended Next Hop (`cap 5`). Peering over IPv6 `[::1]:1790` negotiated `Established` and installed EVPN Type 5 `attrlen 128` as `best #1`. |
+| **Does the Vercel site connect to a live Virtax server?** | No secret env vars are set on Vercel, so `/api/health` honestly returns `mode: "local-engine"` running the exact TypeScript mirror of `vx-ipv6-core` (`7/7` parity). Setting `VIRTAX_API` + `VIRTAX_API_KEY` locally flips it to `"live-configured"`. |
+
 ## Honesty: limitations
 
 - **Both `ctl-0` (`virtax-control`) and `worker-0` (`virtax-worker`)** run patched `v0.1.26` (`8879778c328afbbf`, `RULES 5-14`) on `virtax-ipv6`. Virtax safely holds cluster rules at `12` waiting on `ingress-0` (still stock `0.1.23` `517bf4dd52412aa4`).
@@ -505,14 +695,38 @@ See [`patches/PATCHES.md`](patches/PATCHES.md) for full details:
 | `control/bin/src/network.rs` | `patches/control/network_v6.rs` |
 | `machine/proto/virtax/machine/machine.proto` | `patches/proto/ipv6_extension.proto` |
 
-## Workspace UI
+## Workspace UI & HTTP API
 
-Warm monochrome stone palette (`#F8F7F4` / `#F1EFEA` / `#ECEAE3` surfaces, `#1E2024` slate-graphite ink — zero stark `#FFFFFF` or `#000000`) shared across `/`, `/workspace`, and `/pitch`:
+Warm monochrome stone palette (`#F8F7F4` / `#F1EFEA` / `#ECEAE3` surfaces, `#1E2024` slate-graphite ink — zero stark `#FFFFFF` or `#000000`) shared across `/`, `/architecture`, `/proofs`, `/workspace`, and `/pitch`:
 
 - **No logo icon and no favicon** — pure typographic `vx-ipv6` wordmark.
 - **Typography:** `Space Grotesk` (display), `Inter` (body), `JetBrains Mono` (IPv6 hex/CIDR/CLI).
 - **Pitch deck (`/pitch`):** 8-slide BlockFrame layout with keyboard (`←` / `→` / `Space`) controls, matching the shared navbar and warm stone background.
 - **Workspace (`/workspace`):** Sidebar navigation across `Overview`, `Addressing`, `Packet Tracer`, `Egress Rules`, `NDP & Frames`, and `Virtax Patches`.
+
+| Route / Endpoint | File | Role |
+| --- | --- | --- |
+| `/` | [`web/src/app/page.tsx`](web/src/app/page.tsx) | Hero, stock `0.1.23` vs. live `at_the_ipv6_machine` snapshot, 6-stage pipeline |
+| `/architecture` | [`web/src/app/architecture/page.tsx`](web/src/app/architecture/page.tsx) | eBPF maps, `End.DT46` design, MTU `1450`/`1420` math, SPDX licensing |
+| `/proofs` | [`web/src/app/proofs/page.tsx`](web/src/app/proofs/page.tsx) | Full `v0.1.26` matrix + 6-card copy-paste Live Run Playbook |
+| `/workspace` | [`web/src/app/workspace/page.tsx`](web/src/app/workspace/page.tsx) | Interactive planner, packet tracer, egress auditor, NDP/RA hex builder, patch map |
+| `/pitch` | [`web/src/app/pitch/page.tsx`](web/src/app/pitch/page.tsx) | 8-slide BlockFrame pitch deck (`Slide 7` verification boundary) |
+| `GET /api/health` | [`web/src/app/api/health/route.ts`](web/src/app/api/health/route.ts) | Returns `{ ok, service, mode, virtaxApiConfigured, mtu: 1450, maxRules: 32 }` |
+
+## Optional Vercel deployment
+
+Deployed publicly from `main` with **Root Directory = `web`** and **zero secret environment variables**:
+
+| Surface | URL |
+| --- | --- |
+| **Overview** | https://vx-ipv6.vercel.app |
+| **Architecture** | https://vx-ipv6.vercel.app/architecture |
+| **Proofs** | https://vx-ipv6.vercel.app/proofs |
+| **Workspace** | https://vx-ipv6.vercel.app/workspace |
+| **Pitch** | https://vx-ipv6.vercel.app/pitch |
+| **Health** | https://vx-ipv6.vercel.app/api/health |
+
+All 6 routes return HTTP `200 OK` with `mode: "local-engine"`.
 
 ## Configuration
 
